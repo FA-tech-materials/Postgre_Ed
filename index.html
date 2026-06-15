@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PostgreSQL 現場実践ガイド — 業務シナリオ集</title>
+<link href="https://fonts.googleapis.com/css2?family=Sawarabi+Gothic&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#10141a;--bg2:#161c24;--bg3:#1c242e;--sf:#1e2836;--sf2:#243040;
+  --bd:#2a3848;--bd2:#364858;
+  --tx:#c8d0d8;--tx2:#8a96a4;--tx3:#586878;
+  --wh:#e8ecf0;
+  --em:#40b882;--emD:#2d9466;--emBg:rgba(64,184,130,.07);
+  --cy:#50b4d8;--cyBg:rgba(80,180,216,.07);
+  --or:#e09850;--orBg:rgba(224,152,80,.07);
+  --pk:#d07088;--pkBg:rgba(208,112,136,.07);
+  --bl:#6890e0;--blBg:rgba(104,144,224,.07);
+  --yw:#c8c040;--ywBg:rgba(200,192,64,.07);
+  --rd:#d05858;--rdBg:rgba(208,88,88,.07);
+  --r:10px;--rs:6px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Sawarabi Gothic',sans-serif;background:var(--bg);color:var(--tx);line-height:1.85}
+
+.hdr{padding:2.5rem 2rem;text-align:center;border-bottom:1px solid var(--bd);
+  background:linear-gradient(180deg,rgba(64,184,130,.04) 0%,transparent 100%),var(--bg)}
+.hdr-chip{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:.6rem;font-weight:600;letter-spacing:.2em;color:var(--em);border:1px solid rgba(64,184,130,.35);padding:.22rem .9rem;border-radius:100px;margin-bottom:1rem}
+.hdr h1{font-size:clamp(1.5rem,3.5vw,2.2rem);font-weight:700;color:var(--wh);margin-bottom:.3rem}
+.hdr p{color:var(--tx2);font-size:.84rem;max-width:600px;margin:0 auto}
+
+.wrap{display:flex;max-width:1280px;margin:0 auto;min-height:100vh}
+.side{width:230px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--bd);position:sticky;top:0;height:100vh;overflow-y:auto;padding:.6rem 0}
+.side-l{font-size:.56rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--tx3);padding:.6rem 1rem .25rem}
+.sb{display:block;width:100%;text-align:left;padding:.4rem 1rem .4rem 1.2rem;border:none;background:none;font-family:inherit;font-size:.76rem;color:var(--tx2);cursor:pointer;transition:all .15s;border-left:2px solid transparent}
+.sb:hover{color:var(--tx);background:var(--bg3)}.sb.on{color:var(--em);border-left-color:var(--em);background:var(--emBg);font-weight:700}
+
+.mnav{display:none;position:sticky;top:0;z-index:100;background:rgba(16,20,26,.96);backdrop-filter:blur(12px);border-bottom:1px solid var(--bd);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.mnav-i{display:flex;padding:0 .3rem}
+.mt{flex-shrink:0;padding:.65rem .7rem;border:none;background:none;font-family:inherit;font-size:.66rem;font-weight:700;color:var(--tx3);cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent}
+.mt.on{color:var(--em);border-bottom-color:var(--em)}
+
+.main{flex:1;min-width:0;padding:2.5rem 2rem 5rem}
+
+.pn{display:none;animation:fi .3s ease}.pn.on{display:block}
+@keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.pn-h{font-size:1.3rem;font-weight:700;color:var(--wh);margin-bottom:.15rem}
+.pn-sub{font-size:.8rem;color:var(--tx3);margin-bottom:2rem;padding-bottom:.8rem;border-bottom:1px solid var(--bd)}
+
+/* ── Scenario Card ── */
+.sc-card{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);margin-bottom:1.5rem;overflow:hidden}
+.sc-head{padding:.7rem 1.4rem;display:flex;align-items:center;gap:.6rem;border-bottom:1px solid var(--bd);background:var(--bg3);cursor:pointer;user-select:none}
+.sc-head:hover{background:var(--sf2)}
+.sc-icon{font-size:1rem}.sc-title{flex:1;font-size:.88rem;font-weight:700;color:var(--wh)}
+.sc-tag{font-family:'JetBrains Mono',monospace;font-size:.55rem;font-weight:600;letter-spacing:.08em;padding:.15rem .5rem;border-radius:4px}
+.sc-tag.tg{background:var(--emBg);color:var(--em)}.sc-tag.tc{background:var(--cyBg);color:var(--cy)}
+.sc-tag.to{background:var(--orBg);color:var(--or)}.sc-tag.tp{background:var(--pkBg);color:var(--pk)}
+.sc-tag.tb{background:var(--blBg);color:var(--bl)}.sc-tag.tr{background:var(--rdBg);color:var(--rd)}
+.sc-tag.ty{background:var(--ywBg);color:var(--yw)}
+.sc-arrow{color:var(--tx3);transition:transform .2s;font-size:.7rem}
+.sc-card.open .sc-arrow{transform:rotate(180deg)}
+.sc-body{max-height:0;overflow:hidden;transition:max-height .4s ease}
+.sc-card.open .sc-body{max-height:8000px}
+.sc-inner{padding:1.5rem}
+.sc-inner p,.sc-inner li{font-size:.84rem;color:var(--tx2)}.sc-inner strong{color:var(--tx)}
+.sc-inner ul,.sc-inner ol{padding-left:1.2rem;margin:.4rem 0}.sc-inner li{margin-bottom:.2rem}
+
+/* ── Task Box ── */
+.task{background:var(--bg2);border:1px dashed var(--bd2);border-radius:var(--rs);padding:1rem 1.2rem;margin:.8rem 0}
+.task-label{font-family:'JetBrains Mono',monospace;font-size:.6rem;font-weight:700;color:var(--or);letter-spacing:.1em;margin-bottom:.3rem}
+.task p{font-size:.84rem;color:var(--tx)}
+
+/* ── SQL ── */
+.sq{background:#0a0e14;border:1px solid #1a222c;border-radius:var(--rs);padding:1rem 1.2rem;margin:.7rem 0;font-family:'JetBrains Mono',monospace;font-size:.77rem;line-height:1.85;overflow-x:auto;color:#a0b0b8;position:relative}
+.sq::before{content:attr(data-label);position:absolute;top:.35rem;right:.7rem;font-size:.5rem;font-weight:600;color:rgba(160,176,184,.2);letter-spacing:.08em}
+.k{color:#c792ea;font-weight:500}.f{color:#82aaff}.s{color:#c3e88d}.n{color:#f78c6c}
+.cm{color:#48606e;font-style:italic}.t{color:#ffcb6b}.cl{color:#89ddff}.al{color:#f07178}
+.kw2{color:#82aaff;font-weight:500}
+
+/* ── Result Table ── */
+.rt{width:100%;border-collapse:collapse;margin:.7rem 0;font-size:.75rem}
+.rt th{background:var(--emD);color:#fff;padding:.4rem .6rem;text-align:left;font-size:.66rem;font-weight:600;letter-spacing:.04em}
+.rt td{padding:.35rem .6rem;border-bottom:1px solid var(--bd);font-family:'JetBrains Mono',monospace;font-size:.73rem;color:var(--tx2)}
+.rt tr:hover td{background:var(--bg3)}
+.rt .nl{color:var(--tx3);font-style:italic}
+
+/* ── Note ── */
+.nt{padding:.75rem 1rem;border-radius:var(--rs);margin:.7rem 0;font-size:.8rem;color:var(--tx2);border-left:3px solid}
+.nt.ng{background:var(--emBg);border-color:var(--em)}.nt.nc{background:var(--cyBg);border-color:var(--cy)}
+.nt.no{background:var(--orBg);border-color:var(--or)}.nt.nr{background:var(--rdBg);border-color:var(--rd)}
+.nt strong{color:var(--wh)}
+
+/* ── ER Diagram (text) ── */
+/* ── ER Diagram (HTML) ── */
+.er-container{background:#0a0e14;border:1px solid #1a222c;border-radius:var(--rs);padding:1.5rem;margin:.8rem 0;position:relative;overflow-x:auto}
+.er-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem 2rem;min-width:600px}
+.er-grid-row2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem 2rem;margin-top:1rem;min-width:600px}
+.er-tbl{background:var(--bg2);border:1px solid var(--cy);border-radius:var(--rs);overflow:hidden}
+.er-tbl-h{background:rgba(80,180,216,.12);padding:.4rem .8rem;font-family:'JetBrains Mono',monospace;font-size:.72rem;font-weight:700;color:var(--cy);text-align:center;border-bottom:1px solid var(--cy)}
+.er-tbl-r{padding:.2rem .8rem;font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--tx2);border-bottom:1px solid var(--bd)}
+.er-tbl-r:last-child{border:none}
+.er-tbl-r .pk{color:var(--or);font-weight:600}.er-tbl-r .fk{color:var(--pk);font-weight:500}
+.er-rel{padding:.6rem .8rem;font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--tx3);line-height:1.7}
+.er-rel-line{display:flex;align-items:center;gap:.4rem;margin-bottom:.2rem}
+.er-rel-line .from{color:var(--cy);font-weight:600}
+.er-rel-line .arrow{color:var(--pk)}
+.er-rel-line .to{color:var(--or);font-weight:600}
+@media(max-width:700px){.er-grid,.er-grid-row2{grid-template-columns:1fr;min-width:0}}
+
+/* ── Quiz ── */
+.qz{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:1.5rem;margin-bottom:1.2rem;transition:border-color .3s}
+.qz.ok{border-color:var(--em)}.qz.ng2{border-color:var(--rd)}
+.qz-n{font-family:'JetBrains Mono',monospace;font-size:.62rem;font-weight:600;color:var(--or);margin-bottom:.4rem}
+.qz-q{font-size:.88rem;font-weight:700;color:var(--wh);margin-bottom:1rem;line-height:1.7}
+.qz-os{display:flex;flex-direction:column;gap:.3rem}
+.qb{width:100%;text-align:left;padding:.6rem 1rem;background:var(--bg2);border:1px solid var(--bd);border-radius:var(--rs);font-family:inherit;font-size:.82rem;color:var(--tx);cursor:pointer;transition:all .15s;line-height:1.6}
+.qb:hover:not(.lk){background:var(--bg3);border-color:var(--bd2)}
+.qb.y{background:var(--emBg);border-color:var(--em);color:var(--em);font-weight:600}
+.qb.x{background:var(--rdBg);border-color:var(--rd);color:var(--rd);text-decoration:line-through;opacity:.5}
+.qb.lk{pointer-events:none}
+.qz-e{display:none;margin-top:.8rem;padding:.8rem 1rem;background:rgba(104,144,224,.07);border-left:3px solid var(--bl);border-radius:0 var(--rs) var(--rs) 0;font-size:.8rem;color:var(--tx2);line-height:1.9}
+.qz-e.sh{display:block;animation:fi .3s ease}
+.qz-e strong{color:var(--wh)}
+.qz-e code{font-family:'JetBrains Mono',monospace;background:rgba(255,255,255,.05);padding:.1rem .35rem;border-radius:3px;font-size:.74rem;color:var(--em)}
+.drill-h{font-size:.95rem;font-weight:700;color:var(--or);margin:2rem 0 1rem;padding-top:1rem;border-top:1px dashed var(--bd);display:flex;align-items:center;gap:.5rem}
+.sc-bar{position:fixed;bottom:0;left:0;right:0;background:var(--bg2);border-top:1px solid var(--bd);padding:.5rem 1.5rem;display:flex;align-items:center;justify-content:space-between;z-index:200;font-size:.78rem;transform:translateY(100%);transition:transform .35s}
+.sc-bar.vis{transform:translateY(0)}
+.sc-bar .g{color:var(--em);font-weight:700}.sc-bar .r{color:var(--rd);font-weight:700}
+.sc-bar button{padding:.35rem 1rem;background:var(--em);color:var(--bg);border:none;border-radius:6px;font-family:inherit;font-size:.72rem;font-weight:700;cursor:pointer}
+
+/* ── Floating Schema Panel ── */
+.schema-toggle{position:fixed;bottom:3.5rem;right:1.2rem;z-index:210;width:44px;height:44px;border-radius:50%;background:var(--cy);color:var(--bg);border:none;font-size:1.1rem;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;transition:all .2s}
+.schema-toggle:hover{background:var(--em);transform:scale(1.1)}
+.schema-toggle.active{background:var(--or);border-radius:12px 12px 0 0;bottom:auto;right:0;position:absolute;top:0;width:100%;height:36px;font-size:.75rem;box-shadow:none}
+
+.schema-float{position:fixed;bottom:0;right:0;width:340px;max-height:70vh;background:var(--bg2);border:1px solid var(--bd2);border-radius:12px 12px 0 0;box-shadow:0 -4px 30px rgba(0,0,0,.35);z-index:205;transform:translateY(100%);transition:transform .35s ease;display:flex;flex-direction:column;overflow:hidden}
+.schema-float.open{transform:translateY(0)}
+.sf-header{padding:.5rem 1rem;background:var(--bg3);border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;cursor:pointer;min-height:36px}
+.sf-header span{font-size:.72rem;font-weight:700;color:var(--cy);letter-spacing:.06em}
+.sf-close{background:none;border:none;color:var(--tx3);font-size:1rem;cursor:pointer;padding:0 .3rem;line-height:1}
+.sf-close:hover{color:var(--wh)}
+.sf-body{overflow-y:auto;padding:.8rem;flex:1;-webkit-overflow-scrolling:touch}
+.sf-body .er-tbl{margin-bottom:.6rem;border-color:var(--bd)}
+.sf-body .er-tbl-h{font-size:.62rem;padding:.3rem .6rem}
+.sf-body .er-tbl-r{font-size:.6rem;padding:.15rem .6rem}
+.sf-rels{padding:.5rem .8rem;border-top:1px solid var(--bd);flex-shrink:0;background:var(--bg3)}
+.sf-rel{font-family:'JetBrains Mono',monospace;font-size:.58rem;color:var(--tx3);line-height:1.6}
+.sf-rel .from{color:var(--cy)}.sf-rel .arrow{color:var(--pk)}.sf-rel .to{color:var(--or)}
+.sf-status{padding:.3rem .8rem;background:var(--sf);border-bottom:1px solid var(--bd);display:flex;gap:.5rem;flex-wrap:wrap;flex-shrink:0}
+.sf-legend{font-size:.55rem;display:flex;align-items:center;gap:.2rem}
+.sf-legend .dot{width:8px;height:8px;border-radius:2px}
+
+/* ── Responsive adjustments for floating panel ── */
+@media(max-width:920px){.side{display:none}.mnav{display:block}.main{padding:2rem 1rem 5.5rem}}
+@media(max-width:600px){
+  .hdr{padding:1.8rem 1rem}.hdr h1{font-size:1.3rem}
+  .main{padding:1.5rem .8rem 5rem}.sc-inner{padding:1.1rem}
+  .sq{font-size:.7rem;padding:.8rem}.mt{font-size:.6rem;padding:.55rem .55rem}
+  .rt{display:block;overflow-x:auto}
+  .qz{padding:1.1rem;border-radius:8px}.qb{font-size:.76rem;padding:.55rem .8rem}
+  .qz-q{font-size:.84rem}.qz-e{font-size:.76rem;padding:.7rem .8rem}
+  .drill-h{font-size:.88rem}
+  .schema-float{width:100%;max-height:60vh;border-radius:12px 12px 0 0}
+  .schema-toggle{bottom:3.5rem;right:.8rem;width:40px;height:40px;font-size:1rem}
+}
+@media(hover:none)and(pointer:coarse){.mt,.sb{min-height:44px;display:flex;align-items:center}.sc-head{min-height:48px}.qb{min-height:48px}}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hdr-chip">PRACTICAL FIELD GUIDE</div>
+  <h1>PostgreSQL 現場実践ガイド</h1>
+  <p>受注管理システムを題材に、現場で実際に振られるタスクをシナリオ形式で完全再現</p>
+</header>
+
+<div class="wrap">
+<nav class="side">
+  <div class="side-l">システム理解</div>
+  <button class="sb on" data-p="schema">テーブル構成</button>
+  <div class="side-l">データ操作</div>
+  <button class="sb" data-p="sel">SELECT実務パターン</button>
+  <button class="sb" data-p="ins">INSERT/UPDATE/DELETE</button>
+  <button class="sb" data-p="join2">結合クエリ実務</button>
+  <div class="side-l">集計・分析</div>
+  <button class="sb" data-p="report">帳票・集計クエリ</button>
+  <button class="sb" data-p="invest">調査・障害対応</button>
+  <div class="side-l">開発</div>
+  <button class="sb" data-p="proc">関数・プロシージャ</button>
+  <button class="sb" data-p="trigger">トリガー</button>
+  <button class="sb" data-p="migrate">データ移行・補正</button>
+  <div class="side-l">現場ノウハウ</div>
+  <button class="sb" data-p="review">SQLレビュー観点</button>
+  <button class="sb" data-p="safe">本番作業手順</button>
+</nav>
+
+<nav class="mnav"><div class="mnav-i">
+  <button class="mt on" data-p="schema">テーブル</button>
+  <button class="mt" data-p="sel">SELECT</button>
+  <button class="mt" data-p="ins">INSERT等</button>
+  <button class="mt" data-p="join2">結合</button>
+  <button class="mt" data-p="report">帳票</button>
+  <button class="mt" data-p="invest">調査</button>
+  <button class="mt" data-p="proc">関数</button>
+  <button class="mt" data-p="trigger">トリガー</button>
+  <button class="mt" data-p="migrate">移行</button>
+  <button class="mt" data-p="review">レビュー</button>
+  <button class="mt" data-p="safe">本番手順</button>
+</div></nav>
+
+<div class="main">
+
+<!-- ████ SCHEMA ████ -->
+<div class="pn on" id="p-schema">
+<h2 class="pn-h">テーブル構成（受注管理システム）</h2>
+<p class="pn-sub">この教材全体で使うサンプルDB。現場によくある業務システムの構成</p>
+
+<div class="sc-card open"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">📐</span><span class="sc-title">ER図（テーブル関連）</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="er-container">
+<!-- Row 1: customers → orders → order_items -->
+<div class="er-grid">
+  <div class="er-tbl">
+    <div class="er-tbl-h">customers</div>
+    <div class="er-tbl-r"><span class="pk">id (PK)</span></div>
+    <div class="er-tbl-r">name</div>
+    <div class="er-tbl-r">email</div>
+    <div class="er-tbl-r">phone</div>
+    <div class="er-tbl-r">address</div>
+    <div class="er-tbl-r">created_at</div>
+    <div class="er-tbl-r">updated_at</div>
+  </div>
+  <div class="er-tbl">
+    <div class="er-tbl-h">orders</div>
+    <div class="er-tbl-r"><span class="pk">id (PK)</span></div>
+    <div class="er-tbl-r"><span class="fk">customer_id (FK)</span></div>
+    <div class="er-tbl-r">order_date</div>
+    <div class="er-tbl-r">status</div>
+    <div class="er-tbl-r">total_amount</div>
+    <div class="er-tbl-r">shipped_at</div>
+    <div class="er-tbl-r">created_at</div>
+    <div class="er-tbl-r">updated_at</div>
+  </div>
+  <div class="er-tbl">
+    <div class="er-tbl-h">order_items</div>
+    <div class="er-tbl-r"><span class="pk">id (PK)</span></div>
+    <div class="er-tbl-r"><span class="fk">order_id (FK)</span></div>
+    <div class="er-tbl-r"><span class="fk">product_id (FK)</span></div>
+    <div class="er-tbl-r">quantity</div>
+    <div class="er-tbl-r">unit_price</div>
+    <div class="er-tbl-r">subtotal</div>
+  </div>
+</div>
+<!-- Row 2: products, order_histories -->
+<div class="er-grid-row2">
+  <div class="er-tbl">
+    <div class="er-tbl-h">products</div>
+    <div class="er-tbl-r"><span class="pk">id (PK)</span></div>
+    <div class="er-tbl-r">name</div>
+    <div class="er-tbl-r">category</div>
+    <div class="er-tbl-r">price</div>
+    <div class="er-tbl-r">stock</div>
+    <div class="er-tbl-r">is_active</div>
+    <div class="er-tbl-r">created_at</div>
+  </div>
+  <div class="er-tbl">
+    <div class="er-tbl-h">order_histories</div>
+    <div class="er-tbl-r"><span class="pk">id (PK)</span></div>
+    <div class="er-tbl-r"><span class="fk">order_id (FK)</span></div>
+    <div class="er-tbl-r">old_status</div>
+    <div class="er-tbl-r">new_status</div>
+    <div class="er-tbl-r">changed_by</div>
+    <div class="er-tbl-r">changed_at</div>
+    <div class="er-tbl-r">note</div>
+  </div>
+  <div></div>
+</div>
+<!-- Relationship Legend -->
+<div class="er-rel" style="margin-top:1rem;border-top:1px solid var(--bd);padding-top:.8rem;">
+  <div style="font-weight:700;color:var(--wh);margin-bottom:.4rem;">リレーション（外部キー参照）</div>
+  <div class="er-rel-line"><span class="from">orders.customer_id</span> <span class="arrow">──→</span> <span class="to">customers.id</span></div>
+  <div class="er-rel-line"><span class="from">order_items.order_id</span> <span class="arrow">──→</span> <span class="to">orders.id</span></div>
+  <div class="er-rel-line"><span class="from">order_items.product_id</span> <span class="arrow">──→</span> <span class="to">products.id</span></div>
+  <div class="er-rel-line"><span class="from">order_histories.order_id</span> <span class="arrow">──→</span> <span class="to">orders.id</span></div>
+</div>
+</div>
+
+<div class="nt ng"><strong>status の値：</strong><code>'pending'</code> 受付、<code>'confirmed'</code> 確定、<code>'shipped'</code> 出荷済、<code>'delivered'</code> 配達完了、<code>'cancelled'</code> キャンセル</div>
+
+<div class="sq" data-label="DDL">
+<span class="k">CREATE TABLE</span> <span class="t">customers</span> (
+  <span class="cl">id</span>          <span class="n">INT</span> <span class="k">GENERATED ALWAYS AS IDENTITY PRIMARY KEY</span>,
+  <span class="cl">name</span>        <span class="n">VARCHAR(100)</span> <span class="k">NOT NULL</span>,
+  <span class="cl">email</span>       <span class="n">VARCHAR(255)</span> <span class="k">UNIQUE NOT NULL</span>,
+  <span class="cl">phone</span>       <span class="n">VARCHAR(20)</span>,
+  <span class="cl">address</span>     <span class="n">TEXT</span>,
+  <span class="cl">created_at</span>  <span class="n">TIMESTAMP</span> <span class="k">DEFAULT</span> <span class="f">now</span>(),
+  <span class="cl">updated_at</span>  <span class="n">TIMESTAMP</span> <span class="k">DEFAULT</span> <span class="f">now</span>()
+);
+
+<span class="k">CREATE TABLE</span> <span class="t">products</span> (
+  <span class="cl">id</span>          <span class="n">INT</span> <span class="k">GENERATED ALWAYS AS IDENTITY PRIMARY KEY</span>,
+  <span class="cl">name</span>        <span class="n">VARCHAR(200)</span> <span class="k">NOT NULL</span>,
+  <span class="cl">category</span>    <span class="n">VARCHAR(50)</span>,
+  <span class="cl">price</span>       <span class="n">NUMERIC(10,0)</span> <span class="k">NOT NULL</span>,
+  <span class="cl">stock</span>       <span class="n">INT</span> <span class="k">DEFAULT</span> <span class="n">0</span>,
+  <span class="cl">is_active</span>   <span class="n">BOOLEAN</span> <span class="k">DEFAULT</span> <span class="s">TRUE</span>,
+  <span class="cl">created_at</span>  <span class="n">TIMESTAMP</span> <span class="k">DEFAULT</span> <span class="f">now</span>()
+);
+
+<span class="k">CREATE TABLE</span> <span class="t">orders</span> (
+  <span class="cl">id</span>            <span class="n">INT</span> <span class="k">GENERATED ALWAYS AS IDENTITY PRIMARY KEY</span>,
+  <span class="cl">customer_id</span>   <span class="n">INT</span> <span class="k">NOT NULL REFERENCES</span> <span class="t">customers</span>(<span class="cl">id</span>),
+  <span class="cl">order_date</span>    <span class="n">DATE</span> <span class="k">NOT NULL DEFAULT</span> <span class="f">CURRENT_DATE</span>,
+  <span class="cl">status</span>        <span class="n">VARCHAR(20)</span> <span class="k">NOT NULL DEFAULT</span> <span class="s">'pending'</span>,
+  <span class="cl">total_amount</span>  <span class="n">NUMERIC(12,0)</span> <span class="k">DEFAULT</span> <span class="n">0</span>,
+  <span class="cl">shipped_at</span>    <span class="n">TIMESTAMP</span>,
+  <span class="cl">created_at</span>    <span class="n">TIMESTAMP</span> <span class="k">DEFAULT</span> <span class="f">now</span>(),
+  <span class="cl">updated_at</span>    <span class="n">TIMESTAMP</span> <span class="k">DEFAULT</span> <span class="f">now</span>()
+);
+
+<span class="k">CREATE TABLE</span> <span class="t">order_items</span> (
+  <span class="cl">id</span>          <span class="n">INT</span> <span class="k">GENERATED ALWAYS AS IDENTITY PRIMARY KEY</span>,
+  <span class="cl">order_id</span>    <span class="n">INT</span> <span class="k">NOT NULL REFERENCES</span> <span class="t">orders</span>(<span class="cl">id</span>),
+  <span class="cl">product_id</span>  <span class="n">INT</span> <span class="k">NOT NULL REFERENCES</span> <span class="t">products</span>(<span class="cl">id</span>),
+  <span class="cl">quantity</span>    <span class="n">INT</span> <span class="k">NOT NULL CHECK</span>(<span class="cl">quantity</span> > <span class="n">0</span>),
+  <span class="cl">unit_price</span>  <span class="n">NUMERIC(10,0)</span> <span class="k">NOT NULL</span>,
+  <span class="cl">subtotal</span>    <span class="n">NUMERIC(12,0)</span> <span class="k">GENERATED ALWAYS AS</span> (<span class="cl">quantity</span> * <span class="cl">unit_price</span>) <span class="k">STORED</span>
+);
+
+<span class="k">CREATE TABLE</span> <span class="t">order_histories</span> (
+  <span class="cl">id</span>          <span class="n">INT</span> <span class="k">GENERATED ALWAYS AS IDENTITY PRIMARY KEY</span>,
+  <span class="cl">order_id</span>    <span class="n">INT</span> <span class="k">NOT NULL REFERENCES</span> <span class="t">orders</span>(<span class="cl">id</span>),
+  <span class="cl">old_status</span>  <span class="n">VARCHAR(20)</span>,
+  <span class="cl">new_status</span>  <span class="n">VARCHAR(20)</span> <span class="k">NOT NULL</span>,
+  <span class="cl">changed_by</span>  <span class="n">VARCHAR(50)</span> <span class="k">NOT NULL</span>,
+  <span class="cl">changed_at</span>  <span class="n">TIMESTAMP</span> <span class="k">DEFAULT</span> <span class="f">now</span>(),
+  <span class="cl">note</span>        <span class="n">TEXT</span>
+);</div>
+</div></div></div>
+</div>
+
+<!-- ████ SELECT ████ -->
+<div class="pn" id="p-sel">
+<h2 class="pn-h">SELECT 実務パターン</h2>
+<p class="pn-sub">現場で「これ出して」と依頼される典型的な抽出クエリ</p>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">📋</span><span class="sc-title">シナリオ1：本日の受注一覧を出して</span><span class="sc-tag tg">SELECT</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>今日入った注文の一覧（注文ID、顧客名、金額、ステータス）を金額の大きい順で出してください。</p></div>
+<div class="sq" data-label="回答SQL">
+<span class="k">SELECT</span>
+  <span class="cl">o.id</span>            <span class="k">AS</span> <span class="cl">注文ID</span>,
+  <span class="cl">c.name</span>          <span class="k">AS</span> <span class="cl">顧客名</span>,
+  <span class="cl">o.total_amount</span>  <span class="k">AS</span> <span class="cl">金額</span>,
+  <span class="cl">o.status</span>        <span class="k">AS</span> <span class="cl">ステータス</span>
+<span class="k">FROM</span> <span class="t">orders</span> <span class="al">o</span>
+<span class="k">JOIN</span> <span class="t">customers</span> <span class="al">c</span> <span class="k">ON</span> <span class="cl">o.customer_id</span> = <span class="cl">c.id</span>
+<span class="k">WHERE</span> <span class="cl">o.order_date</span> = <span class="f">CURRENT_DATE</span>
+<span class="k">ORDER BY</span> <span class="cl">o.total_amount</span> <span class="k">DESC</span>;</div>
+<div class="nt ng"><strong>ポイント：</strong>日付比較に <code>CURRENT_DATE</code> を使うと常に「今日」を指します。ハードコーディングよりもミスが減ります。</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">🔍</span><span class="sc-title">シナリオ2：出荷が遅れている注文を調べて</span><span class="sc-tag tc">SELECT + 日付</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>ステータスが「confirmed（確定）」のまま3日以上経過している注文を洗い出してください。</p></div>
+<div class="sq" data-label="回答SQL">
+<span class="k">SELECT</span>
+  <span class="cl">o.id</span>,
+  <span class="cl">c.name</span>        <span class="k">AS</span> <span class="cl">顧客名</span>,
+  <span class="cl">c.phone</span>       <span class="k">AS</span> <span class="cl">電話番号</span>,
+  <span class="cl">o.order_date</span>,
+  <span class="f">CURRENT_DATE</span> - <span class="cl">o.order_date</span> <span class="k">AS</span> <span class="cl">経過日数</span>,
+  <span class="cl">o.total_amount</span>
+<span class="k">FROM</span> <span class="t">orders</span> <span class="al">o</span>
+<span class="k">JOIN</span> <span class="t">customers</span> <span class="al">c</span> <span class="k">ON</span> <span class="cl">o.customer_id</span> = <span class="cl">c.id</span>
+<span class="k">WHERE</span> <span class="cl">o.status</span> = <span class="s">'confirmed'</span>
+  <span class="k">AND</span> <span class="cl">o.order_date</span> <= <span class="f">CURRENT_DATE</span> - <span class="k">INTERVAL</span> <span class="s">'3 days'</span>
+<span class="k">ORDER BY</span> <span class="cl">o.order_date</span>;</div>
+<div class="nt nc"><strong>PG Tips：</strong><code>CURRENT_DATE - INTERVAL '3 days'</code> はPostgreSQLの日付演算。<code>DATE - DATE</code> で整数（日数差）が返るのもPGの便利機能です。</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">📊</span><span class="sc-title">シナリオ3：在庫切れに近い商品を抽出</span><span class="sc-tag tg">SELECT + 条件</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>有効な商品のうち、在庫が10個以下のものをカテゴリ別に出してください。</p></div>
+<div class="sq" data-label="回答SQL">
+<span class="k">SELECT</span>
+  <span class="cl">category</span>,
+  <span class="cl">name</span>,
+  <span class="cl">stock</span>,
+  <span class="k">CASE</span>
+    <span class="k">WHEN</span> <span class="cl">stock</span> = <span class="n">0</span> <span class="k">THEN</span> <span class="s">'★欠品'</span>
+    <span class="k">WHEN</span> <span class="cl">stock</span> <= <span class="n">5</span> <span class="k">THEN</span> <span class="s">'▲要発注'</span>
+    <span class="k">ELSE</span> <span class="s">'△少なめ'</span>
+  <span class="k">END</span> <span class="k">AS</span> <span class="cl">緊急度</span>
+<span class="k">FROM</span> <span class="t">products</span>
+<span class="k">WHERE</span> <span class="cl">is_active</span> = <span class="s">TRUE</span>
+  <span class="k">AND</span> <span class="cl">stock</span> <= <span class="n">10</span>
+<span class="k">ORDER BY</span> <span class="cl">category</span>, <span class="cl">stock</span>;</div>
+</div></div></div>
+
+<div class="drill-h">📝 SELECT 練習問題</div>
+
+<div class="qz" data-a="2"><div class="qz-n">Q1</div>
+<div class="qz-q">「先月の注文のうち、金額が5万円以上の注文を新しい順で取得したい」正しいSQLはどれ？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">SELECT * FROM orders WHERE total_amount >= 50000 AND order_date = CURRENT_DATE - INTERVAL '1 month' ORDER BY order_date DESC;</button>
+<button class="qb" data-v="1">SELECT * FROM orders WHERE total_amount >= 50000 AND EXTRACT(MONTH FROM order_date) = EXTRACT(MONTH FROM CURRENT_DATE) - 1 ORDER BY order_date DESC;</button>
+<button class="qb" data-v="2">SELECT * FROM orders WHERE total_amount >= 50000 AND order_date >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < DATE_TRUNC('month', CURRENT_DATE) ORDER BY order_date DESC;</button>
+<button class="qb" data-v="3">SELECT * FROM orders WHERE total_amount >= 50000 AND order_date LIKE '2025-02%' ORDER BY order_date DESC;</button>
+</div>
+<div class="qz-e"><strong>解説：</strong><code>DATE_TRUNC('month', CURRENT_DATE)</code> で今月1日を取得し、そこから1ヶ月引いて先月の範囲を正確に指定します。選択肢Aは「ちょうど1ヶ月前の1日」だけ、BはEXTRACTだと年をまたぐ場合（1月→12月）に対応できません。Dは年月のハードコーディングで汎用性がありません。</div></div>
+
+<div class="qz" data-a="1"><div class="qz-n">Q2</div>
+<div class="qz-q">「各顧客の最新注文日と注文回数を、注文回数の多い順に出したい」正しいSQLはどれ？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">SELECT c.name, MAX(o.order_date), COUNT(*) FROM customers c, orders o WHERE c.id = o.customer_id ORDER BY COUNT(*) DESC;</button>
+<button class="qb" data-v="1">SELECT c.name, MAX(o.order_date) AS last_order, COUNT(*) AS order_count FROM customers c JOIN orders o ON c.id = o.customer_id GROUP BY c.name ORDER BY order_count DESC;</button>
+<button class="qb" data-v="2">SELECT c.name, o.order_date, COUNT(*) FROM customers c JOIN orders o ON c.id = o.customer_id GROUP BY c.name ORDER BY COUNT(*) DESC;</button>
+<button class="qb" data-v="3">SELECT c.name, LAST(o.order_date), COUNT(*) FROM customers c JOIN orders o ON c.id = o.customer_id GROUP BY c.name;</button>
+</div>
+<div class="qz-e"><strong>解説：</strong>GROUP BYを使う場合、SELECT句にはGROUP BYの列か集約関数だけ書けます。Aは GROUP BY がない。Cは <code>o.order_date</code> が集約されていない。Dの <code>LAST()</code> はPostgreSQLに存在しません。<code>MAX(order_date)</code> で最新日を取得するのが定石です。</div></div>
+
+<div class="qz" data-a="0"><div class="qz-n">Q3</div>
+<div class="qz-q">WHERE句でインデックスが効かなくなるパターンはどれ？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">WHERE EXTRACT(YEAR FROM order_date) = 2025</button>
+<button class="qb" data-v="1">WHERE order_date >= '2025-01-01' AND order_date < '2026-01-01'</button>
+<button class="qb" data-v="2">WHERE order_date BETWEEN '2025-01-01' AND '2025-12-31'</button>
+<button class="qb" data-v="3">WHERE order_date = '2025-06-15'</button>
+</div>
+<div class="qz-e"><strong>解説：</strong>列に関数（EXTRACT等）を適用するとインデックスが使えません。範囲指定に書き換えましょう。B, C, D はいずれもインデックスが有効です。現場で「遅いSQL」の原因No.1がこのパターンです。</div></div>
+
+</div>
+
+<!-- ████ INSERT/UPDATE/DELETE ████ -->
+<div class="pn" id="p-ins">
+<h2 class="pn-h">INSERT / UPDATE / DELETE</h2>
+<p class="pn-sub">データ登録・更新・削除の現場パターン</p>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">➕</span><span class="sc-title">シナリオ4：新規注文の登録処理</span><span class="sc-tag tc">INSERT + RETURNING</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>顧客ID=5 が商品ID=3を2個、商品ID=7を1個注文。注文レコードと明細を登録してください。</p></div>
+<div class="sq" data-label="回答SQL">
+<span class="cm">-- ① 注文ヘッダ登録（IDを即取得）</span>
+<span class="k">INSERT INTO</span> <span class="t">orders</span> (<span class="cl">customer_id</span>, <span class="cl">order_date</span>, <span class="cl">status</span>)
+<span class="k">VALUES</span> (<span class="n">5</span>, <span class="f">CURRENT_DATE</span>, <span class="s">'pending'</span>)
+<span class="k">RETURNING</span> <span class="cl">id</span>;  <span class="cm">-- → 例: 1001</span>
+
+<span class="cm">-- ② 注文明細を登録（商品の現在単価を引いてくる）</span>
+<span class="k">INSERT INTO</span> <span class="t">order_items</span> (<span class="cl">order_id</span>, <span class="cl">product_id</span>, <span class="cl">quantity</span>, <span class="cl">unit_price</span>)
+<span class="k">SELECT</span>
+  <span class="n">1001</span>,  <span class="cm">-- 上で取得したorder_id</span>
+  <span class="cl">p.id</span>,
+  <span class="cl">v.qty</span>,
+  <span class="cl">p.price</span>
+<span class="k">FROM</span> (<span class="k">VALUES</span> (<span class="n">3</span>, <span class="n">2</span>), (<span class="n">7</span>, <span class="n">1</span>)) <span class="k">AS</span> <span class="al">v</span>(<span class="cl">pid</span>, <span class="cl">qty</span>)
+<span class="k">JOIN</span> <span class="t">products</span> <span class="al">p</span> <span class="k">ON</span> <span class="cl">p.id</span> = <span class="cl">v.pid</span>;
+
+<span class="cm">-- ③ 注文合計を更新</span>
+<span class="k">UPDATE</span> <span class="t">orders</span>
+<span class="k">SET</span> <span class="cl">total_amount</span> = (
+  <span class="k">SELECT</span> <span class="f">SUM</span>(<span class="cl">subtotal</span>) <span class="k">FROM</span> <span class="t">order_items</span> <span class="k">WHERE</span> <span class="cl">order_id</span> = <span class="n">1001</span>
+)
+<span class="k">WHERE</span> <span class="cl">id</span> = <span class="n">1001</span>;</div>
+<div class="nt ng"><strong>実務ポイント：</strong>INSERT ... SELECT は「他テーブルから値を引いて登録」する定番パターン。単価をハードコーディングせず、商品マスタから取得するのが鉄則。</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">✏️</span><span class="sc-title">シナリオ5：注文ステータスの一括更新</span><span class="sc-tag to">UPDATE + サブクエリ</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>出荷日(shipped_at)が入っているのにstatusが 'confirmed' のままの注文を 'shipped' に修正してください。</p></div>
+<div class="sq" data-label="回答SQL">
+<span class="cm">-- まず対象を確認（UPDATE前の鉄則！）</span>
+<span class="k">SELECT</span> <span class="cl">id</span>, <span class="cl">status</span>, <span class="cl">shipped_at</span>
+<span class="k">FROM</span> <span class="t">orders</span>
+<span class="k">WHERE</span> <span class="cl">status</span> = <span class="s">'confirmed'</span>
+  <span class="k">AND</span> <span class="cl">shipped_at</span> <span class="k">IS NOT NULL</span>;
+
+<span class="cm">-- 確認OK → 更新実行</span>
+<span class="k">UPDATE</span> <span class="t">orders</span>
+<span class="k">SET</span>
+  <span class="cl">status</span> = <span class="s">'shipped'</span>,
+  <span class="cl">updated_at</span> = <span class="f">now</span>()
+<span class="k">WHERE</span> <span class="cl">status</span> = <span class="s">'confirmed'</span>
+  <span class="k">AND</span> <span class="cl">shipped_at</span> <span class="k">IS NOT NULL</span>
+<span class="k">RETURNING</span> <span class="cl">id</span>, <span class="cl">status</span>; <span class="cm">-- 更新された行を確認</span></div>
+<div class="nt no"><strong>必ず SELECT で対象確認 → UPDATE</strong>の順番を守りましょう。WHERE句のコピペミスで全行更新するのが現場事故の最大原因です。</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">🔄</span><span class="sc-title">シナリオ6：UPSERT（なければ登録、あれば更新）</span><span class="sc-tag tc">ON CONFLICT</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>外部システムから顧客データを日次で取り込みます。同一emailなら名前・電話を更新、新規なら登録してください。</p></div>
+<div class="sq" data-label="回答SQL">
+<span class="k">INSERT INTO</span> <span class="t">customers</span> (<span class="cl">name</span>, <span class="cl">email</span>, <span class="cl">phone</span>, <span class="cl">address</span>)
+<span class="k">VALUES</span>
+  (<span class="s">'田中太郎'</span>, <span class="s">'taro@example.com'</span>, <span class="s">'090-1111-2222'</span>, <span class="s">'東京都新宿区'</span>),
+  (<span class="s">'鈴木花子'</span>, <span class="s">'hanako@example.com'</span>, <span class="s">'090-3333-4444'</span>, <span class="s">'大阪府大阪市'</span>)
+<span class="k">ON CONFLICT</span> (<span class="cl">email</span>) <span class="k">DO UPDATE SET</span>
+  <span class="cl">name</span>       = <span class="k">EXCLUDED</span>.<span class="cl">name</span>,
+  <span class="cl">phone</span>      = <span class="k">EXCLUDED</span>.<span class="cl">phone</span>,
+  <span class="cl">updated_at</span> = <span class="f">now</span>()
+<span class="k">RETURNING</span> <span class="cl">id</span>, <span class="cl">email</span>,
+  <span class="k">CASE WHEN</span> <span class="cl">xmax</span> = <span class="n">0</span> <span class="k">THEN</span> <span class="s">'INSERT'</span> <span class="k">ELSE</span> <span class="s">'UPDATE'</span> <span class="k">END</span> <span class="k">AS</span> <span class="cl">action</span>;</div>
+<div class="nt nc"><strong>PGの裏技：</strong><code>xmax = 0</code> は新規INSERTされた行を意味します。RETURNINGと組み合わせると、どの行がINSERTでどの行がUPDATEかを判定できます。</div>
+</div></div></div>
+
+<div class="drill-h">📝 INSERT / UPDATE / DELETE 練習問題</div>
+
+<div class="qz" data-a="3"><div class="qz-n">Q4</div>
+<div class="qz-q">商品テーブルの価格を一律10%値上げするSQLとして最も安全なものはどれ？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">UPDATE products SET price = price * 1.1;</button>
+<button class="qb" data-v="1">UPDATE products SET price = price * 1.1 WHERE is_active = TRUE;</button>
+<button class="qb" data-v="2">UPDATE products SET price = ROUND(price * 1.1) WHERE is_active = TRUE;</button>
+<button class="qb" data-v="3">UPDATE products SET price = ROUND(price * 1.1), updated_at = now() WHERE is_active = TRUE RETURNING id, name, price;</button>
+</div>
+<div class="qz-e"><strong>解説：</strong>実務で安全なUPDATEは ① 対象をWHEREで絞る ② ROUND で端数処理 ③ updated_at を更新 ④ RETURNING で結果を確認 — の4要素を満たすもの。Aは全商品が対象かつ端数が出る可能性あり。</div></div>
+
+<div class="qz" data-a="2"><div class="qz-n">Q5</div>
+<div class="qz-q">キャンセルされた注文のうち、30日以上前のものを明細も含めて削除したい。正しい順序は？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">DELETE FROM orders → DELETE FROM order_items</button>
+<button class="qb" data-v="1">同時に DELETE FROM orders と order_items を実行</button>
+<button class="qb" data-v="2">DELETE FROM order_items (子) → DELETE FROM orders (親)</button>
+<button class="qb" data-v="3">DROP TABLE orders → 再作成</button>
+</div>
+<div class="qz-e"><strong>解説：</strong>外部キー制約があるため、<strong>子テーブル（order_items）から先に削除</strong>しないとエラーになります。親レコードを先に消そうとすると「referenced by foreign key」エラーが発生します。ON DELETE CASCADEが設定されている場合は親だけで済みますが、通常は明示的に子→親の順で削除します。</div></div>
+
+<div class="qz" data-a="1"><div class="qz-n">Q6</div>
+<div class="qz-q">ON CONFLICT ... DO UPDATE で使う EXCLUDED キーワードの意味は？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">衝突した既存の行の値を参照する</button>
+<button class="qb" data-v="1">INSERT しようとした新しい値（衝突で弾かれた値）を参照する</button>
+<button class="qb" data-v="2">衝突を無視してスキップすることを指示する</button>
+<button class="qb" data-v="3">外部テーブルのレコードを参照する</button>
+</div>
+<div class="qz-e"><strong>解説：</strong><code>EXCLUDED</code> は INSERT しようとして一意制約で衝突した「新しい側の値」を参照します。既存行はテーブル名で参照します。<code>SET name = EXCLUDED.name</code> で「新しい値で上書き」になります。</div></div>
+
+</div>
+
+<!-- ████ JOIN実務 ████ -->
+<div class="pn" id="p-join2">
+<h2 class="pn-h">結合クエリ実務</h2>
+<p class="pn-sub">3テーブル以上の結合、LEFT JOINの実務的な使い方</p>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">🔗</span><span class="sc-title">シナリオ7：注文明細の完全一覧（3テーブル結合）</span><span class="sc-tag tg">3テーブルJOIN</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>注文ID=1001の明細を「顧客名、商品名、数量、単価、小計」の形式で出してください。</p></div>
+<div class="sq" data-label="回答SQL">
+<span class="k">SELECT</span>
+  <span class="cl">c.name</span>         <span class="k">AS</span> <span class="cl">顧客名</span>,
+  <span class="cl">o.id</span>           <span class="k">AS</span> <span class="cl">注文ID</span>,
+  <span class="cl">p.name</span>         <span class="k">AS</span> <span class="cl">商品名</span>,
+  <span class="cl">oi.quantity</span>    <span class="k">AS</span> <span class="cl">数量</span>,
+  <span class="f">TO_CHAR</span>(<span class="cl">oi.unit_price</span>, <span class="s">'FM999,999,999'</span>) <span class="k">AS</span> <span class="cl">単価</span>,
+  <span class="f">TO_CHAR</span>(<span class="cl">oi.subtotal</span>,   <span class="s">'FM999,999,999'</span>) <span class="k">AS</span> <span class="cl">小計</span>
+<span class="k">FROM</span> <span class="t">order_items</span> <span class="al">oi</span>
+<span class="k">JOIN</span> <span class="t">orders</span>     <span class="al">o</span> <span class="k">ON</span> <span class="cl">oi.order_id</span>  = <span class="cl">o.id</span>
+<span class="k">JOIN</span> <span class="t">customers</span>  <span class="al">c</span> <span class="k">ON</span> <span class="cl">o.customer_id</span> = <span class="cl">c.id</span>
+<span class="k">JOIN</span> <span class="t">products</span>   <span class="al">p</span> <span class="k">ON</span> <span class="cl">oi.product_id</span> = <span class="cl">p.id</span>
+<span class="k">WHERE</span> <span class="cl">o.id</span> = <span class="n">1001</span>;</div>
+<div class="nt ng"><strong>ポイント：</strong><code>TO_CHAR(数値, 'FM999,999,999')</code> でカンマ区切り表示。FMプレフィックスは余分なスペースを除去します。帳票系では必須テクニック。</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">👤</span><span class="sc-title">シナリオ8：注文がない顧客を特定する</span><span class="sc-tag tc">LEFT JOIN + IS NULL</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>登録はあるが一度も注文していない顧客の一覧を出してください。</p></div>
+<div class="sq" data-label="回答SQL">
+<span class="cm">-- 方法1: LEFT JOIN + IS NULL（最も直感的）</span>
+<span class="k">SELECT</span> <span class="cl">c.id</span>, <span class="cl">c.name</span>, <span class="cl">c.email</span>, <span class="cl">c.created_at</span>
+<span class="k">FROM</span> <span class="t">customers</span> <span class="al">c</span>
+<span class="k">LEFT JOIN</span> <span class="t">orders</span> <span class="al">o</span> <span class="k">ON</span> <span class="cl">c.id</span> = <span class="cl">o.customer_id</span>
+<span class="k">WHERE</span> <span class="cl">o.id</span> <span class="k">IS NULL</span>;
+
+<span class="cm">-- 方法2: NOT EXISTS（大テーブルで高速）</span>
+<span class="k">SELECT</span> <span class="cl">c.id</span>, <span class="cl">c.name</span>, <span class="cl">c.email</span>
+<span class="k">FROM</span> <span class="t">customers</span> <span class="al">c</span>
+<span class="k">WHERE NOT EXISTS</span> (
+  <span class="k">SELECT</span> <span class="n">1</span> <span class="k">FROM</span> <span class="t">orders</span> <span class="al">o</span>
+  <span class="k">WHERE</span> <span class="cl">o.customer_id</span> = <span class="cl">c.id</span>
+);</div>
+<div class="nt nc"><strong>使い分け：</strong>「〜がない」の検索は LEFT JOIN + IS NULL か NOT EXISTS。NOT IN は結果にNULLが含まれると全行返らなくなる罠があるため非推奨。</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">📦</span><span class="sc-title">シナリオ追加：顧客ごとの最終注文と購入商品一覧</span><span class="sc-tag tg">4テーブルJOIN</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>全顧客の「最終注文日、合計注文回数、直近の注文で購入した商品名リスト」を出してください。</p></div>
+<div class="sq" data-label="回答SQL">
+<span class="cm">-- CTEで顧客ごとの最終注文を特定し、その明細を取得</span>
+<span class="k">WITH</span> <span class="t">latest</span> <span class="k">AS</span> (
+  <span class="k">SELECT DISTINCT ON</span> (<span class="cl">customer_id</span>)
+    <span class="cl">customer_id</span>, <span class="cl">id</span> <span class="k">AS</span> <span class="cl">last_order_id</span>, <span class="cl">order_date</span>
+  <span class="k">FROM</span> <span class="t">orders</span>
+  <span class="k">WHERE</span> <span class="cl">status</span> != <span class="s">'cancelled'</span>
+  <span class="k">ORDER BY</span> <span class="cl">customer_id</span>, <span class="cl">order_date</span> <span class="k">DESC</span>
+),
+<span class="t">counts</span> <span class="k">AS</span> (
+  <span class="k">SELECT</span> <span class="cl">customer_id</span>, <span class="f">COUNT</span>(*) <span class="k">AS</span> <span class="cl">order_count</span>
+  <span class="k">FROM</span> <span class="t">orders</span> <span class="k">WHERE</span> <span class="cl">status</span> != <span class="s">'cancelled'</span>
+  <span class="k">GROUP BY</span> <span class="cl">customer_id</span>
+)
+<span class="k">SELECT</span>
+  <span class="cl">c.name</span>,
+  <span class="cl">l.order_date</span>   <span class="k">AS</span> <span class="cl">最終注文日</span>,
+  <span class="cl">ct.order_count</span> <span class="k">AS</span> <span class="cl">注文回数</span>,
+  <span class="f">STRING_AGG</span>(<span class="cl">p.name</span>, <span class="s">', '</span>) <span class="k">AS</span> <span class="cl">購入商品</span>
+<span class="k">FROM</span> <span class="t">latest</span> <span class="al">l</span>
+<span class="k">JOIN</span> <span class="t">customers</span> <span class="al">c</span>   <span class="k">ON</span> <span class="cl">l.customer_id</span> = <span class="cl">c.id</span>
+<span class="k">JOIN</span> <span class="t">counts</span> <span class="al">ct</span>      <span class="k">ON</span> <span class="cl">l.customer_id</span> = <span class="cl">ct.customer_id</span>
+<span class="k">JOIN</span> <span class="t">order_items</span> <span class="al">oi</span> <span class="k">ON</span> <span class="cl">l.last_order_id</span> = <span class="cl">oi.order_id</span>
+<span class="k">JOIN</span> <span class="t">products</span> <span class="al">p</span>    <span class="k">ON</span> <span class="cl">oi.product_id</span> = <span class="cl">p.id</span>
+<span class="k">GROUP BY</span> <span class="cl">c.name</span>, <span class="cl">l.order_date</span>, <span class="cl">ct.order_count</span>
+<span class="k">ORDER BY</span> <span class="cl">ct.order_count</span> <span class="k">DESC</span>;</div>
+<div class="nt ng"><strong>PG独自機能：</strong><br>
+• <code>DISTINCT ON (列)</code> — 各グループの最初の1行だけ取得（MySQLにはない）<br>
+• <code>STRING_AGG(列, 区切り)</code> — 文字列を結合して1行にまとめる（MySQLの GROUP_CONCAT に相当）</div>
+</div></div></div>
+
+<div class="drill-h">📝 JOIN 練習問題</div>
+
+<div class="qz" data-a="2"><div class="qz-n">Q7</div>
+<div class="qz-q">「全商品の一覧に、その商品の累計販売数を横に表示したい。販売実績がない商品は0と表示」正しい結合は？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">products INNER JOIN order_items</button>
+<button class="qb" data-v="1">order_items LEFT JOIN products</button>
+<button class="qb" data-v="2">products LEFT JOIN order_items</button>
+<button class="qb" data-v="3">products CROSS JOIN order_items</button>
+</div>
+<div class="qz-e"><strong>解説：</strong>「全商品」を残したいので products が左側。販売実績がない商品もNULLで残る <code>LEFT JOIN</code> を使います。INNER JOINだと販売0の商品が消えます。COUNT時は <code>COUNT(oi.id)</code>（NULLはカウントされない）を使えば0と出ます。</div></div>
+
+<div class="qz" data-a="1"><div class="qz-n">Q8</div>
+<div class="qz-q">NOT IN のサブクエリ結果にNULLが含まれると何が起きる？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">NULL行だけスキップされて正常動作する</button>
+<button class="qb" data-v="1">全体の結果が0行になる</button>
+<button class="qb" data-v="2">SQLエラーが発生する</button>
+<button class="qb" data-v="3">NULLが0に変換されて処理される</button>
+</div>
+<div class="qz-e"><strong>解説：</strong><code>NOT IN (1, 2, NULL)</code> → 各行が <code>値 != 1 AND 値 != 2 AND 値 != NULL</code> と評価され、<code>!= NULL</code> は常にUNKNOWN。AND条件のため全行がUNKNOWNとなり結果0行。<strong>NOT EXISTS</strong> を使うか <code>WHERE col IS NOT NULL</code> を入れましょう。</div></div>
+
+</div>
+
+<!-- ████ 帳票 ████ -->
+<div class="pn" id="p-report">
+<h2 class="pn-h">帳票・集計クエリ</h2>
+<p class="pn-sub">経営層やマネージャーから依頼される集計レポート</p>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">📈</span><span class="sc-title">シナリオ9：月別売上レポート</span><span class="sc-tag to">GROUP BY + TO_CHAR</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>2025年の月別売上（件数・合計金額・平均金額）をレポートにしてください。キャンセル除外。</p></div>
+<div class="sq" data-label="回答SQL">
+<span class="k">SELECT</span>
+  <span class="f">TO_CHAR</span>(<span class="cl">order_date</span>, <span class="s">'YYYY-MM'</span>)  <span class="k">AS</span> <span class="cl">年月</span>,
+  <span class="f">COUNT</span>(*)                          <span class="k">AS</span> <span class="cl">件数</span>,
+  <span class="f">TO_CHAR</span>(<span class="f">SUM</span>(<span class="cl">total_amount</span>), <span class="s">'FM999,999,999'</span>) <span class="k">AS</span> <span class="cl">合計金額</span>,
+  <span class="f">TO_CHAR</span>(<span class="f">ROUND</span>(<span class="f">AVG</span>(<span class="cl">total_amount</span>)), <span class="s">'FM999,999,999'</span>) <span class="k">AS</span> <span class="cl">平均金額</span>
+<span class="k">FROM</span> <span class="t">orders</span>
+<span class="k">WHERE</span> <span class="cl">order_date</span> >= <span class="s">'2025-01-01'</span>
+  <span class="k">AND</span> <span class="cl">order_date</span> <  <span class="s">'2026-01-01'</span>
+  <span class="k">AND</span> <span class="cl">status</span> != <span class="s">'cancelled'</span>
+<span class="k">GROUP BY</span> <span class="f">TO_CHAR</span>(<span class="cl">order_date</span>, <span class="s">'YYYY-MM'</span>)
+<span class="k">ORDER BY</span> <span class="cl">年月</span>;</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">🏆</span><span class="sc-title">シナリオ10：カテゴリ別 売上ランキング</span><span class="sc-tag to">ウィンドウ関数</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>商品カテゴリ別に売上上位3商品を抽出してください。</p></div>
+<div class="sq" data-label="回答SQL">
+<span class="k">WITH</span> <span class="t">product_sales</span> <span class="k">AS</span> (
+  <span class="k">SELECT</span>
+    <span class="cl">p.category</span>,
+    <span class="cl">p.name</span>,
+    <span class="f">SUM</span>(<span class="cl">oi.subtotal</span>) <span class="k">AS</span> <span class="cl">total_sales</span>,
+    <span class="f">RANK</span>() <span class="k">OVER</span>(
+      <span class="k">PARTITION BY</span> <span class="cl">p.category</span>
+      <span class="k">ORDER BY</span> <span class="f">SUM</span>(<span class="cl">oi.subtotal</span>) <span class="k">DESC</span>
+    ) <span class="k">AS</span> <span class="cl">rnk</span>
+  <span class="k">FROM</span> <span class="t">order_items</span> <span class="al">oi</span>
+  <span class="k">JOIN</span> <span class="t">products</span> <span class="al">p</span> <span class="k">ON</span> <span class="cl">oi.product_id</span> = <span class="cl">p.id</span>
+  <span class="k">JOIN</span> <span class="t">orders</span> <span class="al">o</span>   <span class="k">ON</span> <span class="cl">oi.order_id</span> = <span class="cl">o.id</span>
+  <span class="k">WHERE</span> <span class="cl">o.status</span> != <span class="s">'cancelled'</span>
+  <span class="k">GROUP BY</span> <span class="cl">p.category</span>, <span class="cl">p.name</span>
+)
+<span class="k">SELECT</span> <span class="cl">category</span>, <span class="cl">rnk</span>, <span class="cl">name</span>,
+  <span class="f">TO_CHAR</span>(<span class="cl">total_sales</span>, <span class="s">'FM999,999,999'</span>) <span class="k">AS</span> <span class="cl">売上</span>
+<span class="k">FROM</span> <span class="t">product_sales</span>
+<span class="k">WHERE</span> <span class="cl">rnk</span> <= <span class="n">3</span>
+<span class="k">ORDER BY</span> <span class="cl">category</span>, <span class="cl">rnk</span>;</div>
+<div class="nt ng"><strong>CTE + ウィンドウ関数</strong>は「グループ内Top-N」を出す定番パターン。GROUP BY → RANK() → WHERE rnk <= N の3ステップ。</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">📅</span><span class="sc-title">シナリオ追加：前月比レポート</span><span class="sc-tag to">LAG + ウィンドウ</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>月別売上に「前月比（金額差と増減率）」を付けてレポートにしてください。</p></div>
+<div class="sq" data-label="回答SQL">
+<span class="k">WITH</span> <span class="t">monthly</span> <span class="k">AS</span> (
+  <span class="k">SELECT</span>
+    <span class="f">DATE_TRUNC</span>(<span class="s">'month'</span>, <span class="cl">order_date</span>)::<span class="n">DATE</span> <span class="k">AS</span> <span class="cl">month</span>,
+    <span class="f">SUM</span>(<span class="cl">total_amount</span>) <span class="k">AS</span> <span class="cl">revenue</span>
+  <span class="k">FROM</span> <span class="t">orders</span>
+  <span class="k">WHERE</span> <span class="cl">status</span> != <span class="s">'cancelled'</span>
+  <span class="k">GROUP BY</span> <span class="n">1</span>
+)
+<span class="k">SELECT</span>
+  <span class="f">TO_CHAR</span>(<span class="cl">month</span>, <span class="s">'YYYY-MM'</span>) <span class="k">AS</span> <span class="cl">年月</span>,
+  <span class="f">TO_CHAR</span>(<span class="cl">revenue</span>, <span class="s">'FM999,999,999'</span>) <span class="k">AS</span> <span class="cl">売上</span>,
+  <span class="f">TO_CHAR</span>(
+    <span class="cl">revenue</span> - <span class="f">LAG</span>(<span class="cl">revenue</span>) <span class="k">OVER</span>(<span class="k">ORDER BY</span> <span class="cl">month</span>),
+    <span class="s">'FM+999,999,999;FM-999,999,999'</span>
+  ) <span class="k">AS</span> <span class="cl">前月比差額</span>,
+  <span class="k">CASE WHEN</span> <span class="f">LAG</span>(<span class="cl">revenue</span>) <span class="k">OVER</span>(<span class="k">ORDER BY</span> <span class="cl">month</span>) > <span class="n">0</span>
+    <span class="k">THEN</span> <span class="f">ROUND</span>(
+      (<span class="cl">revenue</span> - <span class="f">LAG</span>(<span class="cl">revenue</span>) <span class="k">OVER</span>(<span class="k">ORDER BY</span> <span class="cl">month</span>))
+      * <span class="n">100.0</span> / <span class="f">LAG</span>(<span class="cl">revenue</span>) <span class="k">OVER</span>(<span class="k">ORDER BY</span> <span class="cl">month</span>), <span class="n">1</span>
+    ) || <span class="s">'%'</span>
+    <span class="k">ELSE</span> <span class="s">'-'</span>
+  <span class="k">END</span> <span class="k">AS</span> <span class="cl">増減率</span>
+<span class="k">FROM</span> <span class="t">monthly</span>
+<span class="k">ORDER BY</span> <span class="cl">month</span>;</div>
+<div class="nt nc"><strong>LAG() のポイント：</strong>最初の月は前月データがなくNULLになります。0除算防止のCASE式を入れるのを忘れずに。</div>
+</div></div></div>
+
+<div class="drill-h">📝 帳票・集計 練習問題</div>
+
+<div class="qz" data-a="1"><div class="qz-n">Q9</div>
+<div class="qz-q">WHERE と HAVING の違いとして正しいものは？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">WHEREはSELECT句の後、HAVINGはFROM句の後に評価される</button>
+<button class="qb" data-v="1">WHEREは行レベルの絞り込みでGROUP BY前に評価、HAVINGは集計結果への条件でGROUP BY後に評価</button>
+<button class="qb" data-v="2">WHEREには集約関数を使えるが、HAVINGには使えない</button>
+<button class="qb" data-v="3">HAVINGはGROUP BYなしでも使える</button>
+</div>
+<div class="qz-e"><strong>解説：</strong>SQLの評価順は FROM → <strong>WHERE</strong> → GROUP BY → <strong>HAVING</strong> → SELECT → ORDER BY。WHEREは個々の行に対する条件（集約関数不可）、HAVINGはグループ化後の集計結果に対する条件（集約関数OK）です。</div></div>
+
+<div class="qz" data-a="0"><div class="qz-n">Q10</div>
+<div class="qz-q">RANK() と DENSE_RANK() の違いは？同点2人が3位の場合、次の順位は？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">RANK: 3,3,5（飛ぶ） / DENSE_RANK: 3,3,4（飛ばない）</button>
+<button class="qb" data-v="1">RANK: 3,3,4（飛ばない） / DENSE_RANK: 3,3,5（飛ぶ）</button>
+<button class="qb" data-v="2">どちらも 3,3,4 で同じ</button>
+<button class="qb" data-v="3">RANK: 3,4,5 / DENSE_RANK: 3,3,4</button>
+</div>
+<div class="qz-e"><strong>解説：</strong>RANK は同順位の人数分だけ次を飛ばします（3位が2人→次は5位）。DENSE_RANK は飛ばしません（3位が2人→次は4位）。ROW_NUMBER は同点でも一意の連番（3,4）。</div></div>
+
+</div>
+
+<!-- ████ 調査 ████ -->
+<div class="pn" id="p-invest">
+<h2 class="pn-h">調査・障害対応クエリ</h2>
+<p class="pn-sub">「データがおかしい」と言われた時に使う調査SQL</p>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">🔎</span><span class="sc-title">シナリオ11：注文金額と明細合計の不一致を検出</span><span class="sc-tag tr">データ整合性チェック</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="sq" data-label="調査SQL">
+<span class="k">SELECT</span>
+  <span class="cl">o.id</span>,
+  <span class="cl">o.total_amount</span>  <span class="k">AS</span> <span class="cl">注文テーブル金額</span>,
+  <span class="f">SUM</span>(<span class="cl">oi.subtotal</span>)  <span class="k">AS</span> <span class="cl">明細合計</span>,
+  <span class="cl">o.total_amount</span> - <span class="f">SUM</span>(<span class="cl">oi.subtotal</span>) <span class="k">AS</span> <span class="cl">差額</span>
+<span class="k">FROM</span> <span class="t">orders</span> <span class="al">o</span>
+<span class="k">JOIN</span> <span class="t">order_items</span> <span class="al">oi</span> <span class="k">ON</span> <span class="cl">o.id</span> = <span class="cl">oi.order_id</span>
+<span class="k">GROUP BY</span> <span class="cl">o.id</span>, <span class="cl">o.total_amount</span>
+<span class="k">HAVING</span> <span class="cl">o.total_amount</span> != <span class="f">SUM</span>(<span class="cl">oi.subtotal</span>);</div>
+<div class="nt nr"><strong>現場頻出：</strong>ヘッダと明細の金額不一致はバグの典型。定期的にこのチェックを走らせるジョブを入れておくと障害を未然に防げます。</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">📜</span><span class="sc-title">シナリオ12：注文のステータス変更履歴を追跡</span><span class="sc-tag tb">履歴追跡</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>注文ID=500 のステータスがどう変遷したか、時系列で出してください。</p></div>
+<div class="sq" data-label="回答SQL">
+<span class="k">SELECT</span>
+  <span class="cl">h.changed_at</span>,
+  <span class="cl">h.old_status</span>,
+  <span class="s">'→'</span> <span class="k">AS</span> <span class="cl">" "</span>,
+  <span class="cl">h.new_status</span>,
+  <span class="cl">h.changed_by</span>,
+  <span class="cl">h.note</span>
+<span class="k">FROM</span> <span class="t">order_histories</span> <span class="al">h</span>
+<span class="k">WHERE</span> <span class="cl">h.order_id</span> = <span class="n">500</span>
+<span class="k">ORDER BY</span> <span class="cl">h.changed_at</span>;</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">🧩</span><span class="sc-title">シナリオ追加：重複データの検出と特定</span><span class="sc-tag tr">調査</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>同一顧客が同じ日に同じ商品を複数回注文しているケースがあるか調査してください。</p></div>
+<div class="sq" data-label="調査SQL">
+<span class="k">SELECT</span>
+  <span class="cl">c.name</span>,
+  <span class="cl">o.order_date</span>,
+  <span class="cl">p.name</span> <span class="k">AS</span> <span class="cl">商品名</span>,
+  <span class="f">COUNT</span>(*) <span class="k">AS</span> <span class="cl">件数</span>,
+  <span class="f">ARRAY_AGG</span>(<span class="cl">o.id</span> <span class="k">ORDER BY</span> <span class="cl">o.id</span>) <span class="k">AS</span> <span class="cl">注文ID一覧</span>
+<span class="k">FROM</span> <span class="t">orders</span> <span class="al">o</span>
+<span class="k">JOIN</span> <span class="t">customers</span> <span class="al">c</span> <span class="k">ON</span> <span class="cl">o.customer_id</span> = <span class="cl">c.id</span>
+<span class="k">JOIN</span> <span class="t">order_items</span> <span class="al">oi</span> <span class="k">ON</span> <span class="cl">o.id</span> = <span class="cl">oi.order_id</span>
+<span class="k">JOIN</span> <span class="t">products</span> <span class="al">p</span> <span class="k">ON</span> <span class="cl">oi.product_id</span> = <span class="cl">p.id</span>
+<span class="k">WHERE</span> <span class="cl">o.status</span> != <span class="s">'cancelled'</span>
+<span class="k">GROUP BY</span> <span class="cl">c.name</span>, <span class="cl">o.order_date</span>, <span class="cl">p.name</span>
+<span class="k">HAVING</span> <span class="f">COUNT</span>(*) > <span class="n">1</span>
+<span class="k">ORDER BY</span> <span class="cl">件数</span> <span class="k">DESC</span>;</div>
+<div class="nt ng"><strong>ARRAY_AGG：</strong>該当する注文IDをまとめて配列で表示。調査時に「どのレコードが重複しているか」を一目で特定できるので便利です。</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">⚡</span><span class="sc-title">シナリオ追加：スロークエリの特定</span><span class="sc-tag tr">障害対応</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>本番で「画面が遅い」と報告が。現在実行中の遅いクエリを特定してください。</p></div>
+<div class="sq" data-label="調査SQL">
+<span class="cm">-- 5秒以上実行中のクエリを特定</span>
+<span class="k">SELECT</span>
+  <span class="cl">pid</span>,
+  <span class="cl">usename</span>,
+  <span class="cl">state</span>,
+  <span class="f">now</span>() - <span class="cl">query_start</span> <span class="k">AS</span> <span class="cl">実行時間</span>,
+  <span class="f">LEFT</span>(<span class="cl">query</span>, <span class="n">200</span>) <span class="k">AS</span> <span class="cl">クエリ先頭</span>
+<span class="k">FROM</span> <span class="t">pg_stat_activity</span>
+<span class="k">WHERE</span> <span class="cl">state</span> = <span class="s">'active'</span>
+  <span class="k">AND</span> <span class="f">now</span>() - <span class="cl">query_start</span> > <span class="k">INTERVAL</span> <span class="s">'5 seconds'</span>
+<span class="k">ORDER BY</span> <span class="cl">query_start</span>;
+
+<span class="cm">-- 緊急時：特定クエリを強制終了</span>
+<span class="cm">-- SELECT pg_cancel_backend(pid);   -- 安全な中断</span>
+<span class="cm">-- SELECT pg_terminate_backend(pid); -- 強制切断</span></div>
+<div class="nt nr"><strong>注意：</strong><code>pg_cancel_backend</code> は実行中のクエリだけ中断。<code>pg_terminate_backend</code> は接続ごと切断するため、本番では cancel を先に試しましょう。</div>
+</div></div></div>
+
+<div class="drill-h">📝 調査・障害対応 練習問題</div>
+
+<div class="qz" data-a="2"><div class="qz-n">Q14</div>
+<div class="qz-q">注文テーブル(orders)と明細テーブル(order_items)の金額不一致を検出するクエリで、HAVING句に書く条件は？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">HAVING SUM(oi.subtotal) > 0</button>
+<button class="qb" data-v="1">HAVING COUNT(*) > 1</button>
+<button class="qb" data-v="2">HAVING o.total_amount != SUM(oi.subtotal)</button>
+<button class="qb" data-v="3">HAVING o.total_amount = SUM(oi.subtotal)</button>
+</div>
+<div class="qz-e"><strong>解説：</strong>ヘッダの <code>total_amount</code> と明細の <code>SUM(subtotal)</code> が一致しない行を検出するので <code>!=</code> で比較します。等しいもの(D)ではなく「不一致のもの」を抽出する点に注意。</div></div>
+
+<div class="qz" data-a="1"><div class="qz-n">Q15</div>
+<div class="qz-q">pg_stat_activity で遅いクエリを見つけた後、安全に中断する関数は？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">pg_terminate_backend(pid)</button>
+<button class="qb" data-v="1">pg_cancel_backend(pid)</button>
+<button class="qb" data-v="2">KILL pid</button>
+<button class="qb" data-v="3">pg_stop_query(pid)</button>
+</div>
+<div class="qz-e"><strong>解説：</strong><code>pg_cancel_backend</code> はクエリだけ中断し接続は維持します（安全）。<code>pg_terminate_backend</code> は接続ごと切断するため最終手段。KILL はPGのSQL関数ではありません。</div></div>
+
+</div>
+
+<!-- ████ 関数・プロシージャ ████ -->
+<div class="pn" id="p-proc">
+<h2 class="pn-h">関数・プロシージャ</h2>
+<p class="pn-sub">現場で最も改修頻度が高いDB側ロジック</p>
+
+<div class="sc-card open"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">⚙️</span><span class="sc-title">シナリオ13：注文ステータス更新関数</span><span class="sc-tag tp">FUNCTION作成</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>注文ステータスを更新する関数を作成してください。ステータスの遷移ルールをチェックし、履歴も自動登録する仕様です。</p></div>
+<div class="sq" data-label="FUNCTION">
+<span class="k">CREATE OR REPLACE FUNCTION</span> <span class="f">update_order_status</span>(
+  <span class="cl">p_order_id</span>   <span class="n">INT</span>,
+  <span class="cl">p_new_status</span> <span class="n">VARCHAR</span>,
+  <span class="cl">p_changed_by</span> <span class="n">VARCHAR</span>,
+  <span class="cl">p_note</span>       <span class="n">TEXT</span> <span class="k">DEFAULT</span> <span class="s">NULL</span>
+)
+<span class="k">RETURNS TABLE</span>(<span class="cl">success</span> <span class="n">BOOLEAN</span>, <span class="cl">message</span> <span class="n">TEXT</span>) <span class="k">AS</span> $$
+<span class="k">DECLARE</span>
+  <span class="cl">v_current_status</span> <span class="n">VARCHAR</span>;
+<span class="k">BEGIN</span>
+  <span class="cm">-- 現在のステータスを取得（行ロック）</span>
+  <span class="k">SELECT</span> <span class="cl">status</span> <span class="k">INTO</span> <span class="cl">v_current_status</span>
+  <span class="k">FROM</span> <span class="t">orders</span>
+  <span class="k">WHERE</span> <span class="cl">id</span> = <span class="cl">p_order_id</span>
+  <span class="k">FOR UPDATE</span>;
+
+  <span class="cm">-- 注文が存在しない</span>
+  <span class="k">IF</span> <span class="cl">v_current_status</span> <span class="k">IS NULL THEN</span>
+    <span class="k">RETURN QUERY SELECT</span> <span class="s">FALSE</span>, <span class="s">'注文ID:'</span> || <span class="cl">p_order_id</span> || <span class="s">' は存在しません'</span>;
+    <span class="k">RETURN</span>;
+  <span class="k">END IF</span>;
+
+  <span class="cm">-- ステータス遷移ルールのチェック</span>
+  <span class="k">IF NOT</span> (
+    (<span class="cl">v_current_status</span> = <span class="s">'pending'</span>   <span class="k">AND</span> <span class="cl">p_new_status</span> <span class="k">IN</span> (<span class="s">'confirmed'</span>, <span class="s">'cancelled'</span>))
+    <span class="k">OR</span> (<span class="cl">v_current_status</span> = <span class="s">'confirmed'</span> <span class="k">AND</span> <span class="cl">p_new_status</span> <span class="k">IN</span> (<span class="s">'shipped'</span>, <span class="s">'cancelled'</span>))
+    <span class="k">OR</span> (<span class="cl">v_current_status</span> = <span class="s">'shipped'</span>   <span class="k">AND</span> <span class="cl">p_new_status</span> = <span class="s">'delivered'</span>)
+  ) <span class="k">THEN</span>
+    <span class="k">RETURN QUERY SELECT</span> <span class="s">FALSE</span>,
+      <span class="s">'ステータス遷移不可: '</span> || <span class="cl">v_current_status</span> || <span class="s">' → '</span> || <span class="cl">p_new_status</span>;
+    <span class="k">RETURN</span>;
+  <span class="k">END IF</span>;
+
+  <span class="cm">-- ステータス更新</span>
+  <span class="k">UPDATE</span> <span class="t">orders</span> <span class="k">SET</span>
+    <span class="cl">status</span>     = <span class="cl">p_new_status</span>,
+    <span class="cl">shipped_at</span> = <span class="k">CASE WHEN</span> <span class="cl">p_new_status</span> = <span class="s">'shipped'</span> <span class="k">THEN</span> <span class="f">now</span>() <span class="k">ELSE</span> <span class="cl">shipped_at</span> <span class="k">END</span>,
+    <span class="cl">updated_at</span> = <span class="f">now</span>()
+  <span class="k">WHERE</span> <span class="cl">id</span> = <span class="cl">p_order_id</span>;
+
+  <span class="cm">-- 履歴登録</span>
+  <span class="k">INSERT INTO</span> <span class="t">order_histories</span>
+    (<span class="cl">order_id</span>, <span class="cl">old_status</span>, <span class="cl">new_status</span>, <span class="cl">changed_by</span>, <span class="cl">note</span>)
+  <span class="k">VALUES</span>
+    (<span class="cl">p_order_id</span>, <span class="cl">v_current_status</span>, <span class="cl">p_new_status</span>, <span class="cl">p_changed_by</span>, <span class="cl">p_note</span>);
+
+  <span class="k">RETURN QUERY SELECT</span> <span class="s">TRUE</span>, <span class="s">'更新完了: '</span> || <span class="cl">v_current_status</span> || <span class="s">' → '</span> || <span class="cl">p_new_status</span>;
+<span class="k">END</span>;
+$$ <span class="k">LANGUAGE</span> plpgsql;</div>
+
+<div class="sq" data-label="呼び出し例">
+<span class="cm">-- 正常パターン</span>
+<span class="k">SELECT</span> * <span class="k">FROM</span> <span class="f">update_order_status</span>(<span class="n">500</span>, <span class="s">'confirmed'</span>, <span class="s">'yamada'</span>, <span class="s">'電話確認済み'</span>);
+<span class="cm">-- → (true, "更新完了: pending → confirmed")</span>
+
+<span class="cm">-- 不正な遷移</span>
+<span class="k">SELECT</span> * <span class="k">FROM</span> <span class="f">update_order_status</span>(<span class="n">500</span>, <span class="s">'delivered'</span>, <span class="s">'yamada'</span>);
+<span class="cm">-- → (false, "ステータス遷移不可: confirmed → delivered")</span></div>
+
+<div class="nt ng"><strong>実務解説：</strong><br>
+• <code>FOR UPDATE</code> — 他トランザクションによる同時更新を防ぐ行ロック<br>
+• <code>RETURNS TABLE</code> — 結果を構造化して返す（成否 + メッセージ）<br>
+• ステータス遷移ルール — アプリ側だけでなくDB側でもチェックすることで二重防御<br>
+• 関数内で UPDATE + INSERT が1トランザクションで実行される</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">🛠️</span><span class="sc-title">シナリオ14：在庫引当プロシージャ</span><span class="sc-tag tp">PROCEDURE</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>注文確定時に在庫を引き当てるプロシージャを作ってください。在庫不足ならエラー、成功なら在庫を減らす仕様です。</p></div>
+<div class="sq" data-label="PROCEDURE（PG11以降）">
+<span class="k">CREATE OR REPLACE PROCEDURE</span> <span class="f">allocate_stock</span>(<span class="cl">p_order_id</span> <span class="n">INT</span>)
+<span class="k">LANGUAGE</span> plpgsql <span class="k">AS</span> $$
+<span class="k">DECLARE</span>
+  <span class="cl">rec</span> <span class="n">RECORD</span>;
+<span class="k">BEGIN</span>
+  <span class="cm">-- 注文明細をループ</span>
+  <span class="k">FOR</span> <span class="cl">rec</span> <span class="k">IN</span>
+    <span class="k">SELECT</span> <span class="cl">oi.product_id</span>, <span class="cl">oi.quantity</span>, <span class="cl">p.name</span>, <span class="cl">p.stock</span>
+    <span class="k">FROM</span> <span class="t">order_items</span> <span class="al">oi</span>
+    <span class="k">JOIN</span> <span class="t">products</span> <span class="al">p</span> <span class="k">ON</span> <span class="cl">oi.product_id</span> = <span class="cl">p.id</span>
+    <span class="k">WHERE</span> <span class="cl">oi.order_id</span> = <span class="cl">p_order_id</span>
+    <span class="k">FOR UPDATE OF</span> <span class="al">p</span>  <span class="cm">-- products行をロック</span>
+  <span class="k">LOOP</span>
+    <span class="cm">-- 在庫チェック</span>
+    <span class="k">IF</span> <span class="cl">rec.stock</span> < <span class="cl">rec.quantity</span> <span class="k">THEN</span>
+      <span class="k">RAISE EXCEPTION</span> <span class="s">'在庫不足: % (在庫:%, 要求:%)'</span>,
+        <span class="cl">rec.name</span>, <span class="cl">rec.stock</span>, <span class="cl">rec.quantity</span>;
+    <span class="k">END IF</span>;
+
+    <span class="cm">-- 在庫を減らす</span>
+    <span class="k">UPDATE</span> <span class="t">products</span>
+    <span class="k">SET</span> <span class="cl">stock</span> = <span class="cl">stock</span> - <span class="cl">rec.quantity</span>
+    <span class="k">WHERE</span> <span class="cl">id</span> = <span class="cl">rec.product_id</span>;
+  <span class="k">END LOOP</span>;
+
+  <span class="k">RAISE NOTICE</span> <span class="s">'注文ID:% の在庫引当完了'</span>, <span class="cl">p_order_id</span>;
+<span class="k">END</span>; $$;
+</div>
+<div class="sq" data-label="呼び出し">
+<span class="k">CALL</span> <span class="f">allocate_stock</span>(<span class="n">1001</span>);</div>
+<div class="nt nc"><strong>FUNCTION vs PROCEDURE：</strong><br>
+• <code>FUNCTION</code> — 値を返す。SELECT内で呼べる。内部でCOMMIT/ROLLBACK不可<br>
+• <code>PROCEDURE</code>（PG11+） — 値を返さない。CALLで呼ぶ。内部でCOMMIT可能<br>
+在庫引当のようなトランザクション制御が必要な処理はPROCEDURE向き。</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">🔧</span><span class="sc-title">シナリオ追加：注文金額を自動計算する関数の改修</span><span class="sc-tag tp">FUNCTION改修</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>既存の注文合計計算関数に「消費税10%を含めた税込合計を返す」ようにロジックを追加してください。</p></div>
+<div class="sq" data-label="改修前">
+<span class="k">CREATE OR REPLACE FUNCTION</span> <span class="f">calc_order_total</span>(<span class="cl">p_order_id</span> <span class="n">INT</span>)
+<span class="k">RETURNS</span> <span class="n">NUMERIC</span> <span class="k">AS</span> $$
+<span class="k">BEGIN</span>
+  <span class="k">RETURN</span> (
+    <span class="k">SELECT</span> <span class="f">COALESCE</span>(<span class="f">SUM</span>(<span class="cl">subtotal</span>), <span class="n">0</span>)
+    <span class="k">FROM</span> <span class="t">order_items</span> <span class="k">WHERE</span> <span class="cl">order_id</span> = <span class="cl">p_order_id</span>
+  );
+<span class="k">END</span>;
+$$ <span class="k">LANGUAGE</span> plpgsql <span class="k">STABLE</span>;</div>
+<div class="sq" data-label="改修後（税込対応 + OUT パラメータ）">
+<span class="k">CREATE OR REPLACE FUNCTION</span> <span class="f">calc_order_total</span>(
+  <span class="cl">p_order_id</span>  <span class="n">INT</span>,
+  <span class="k">OUT</span> <span class="cl">subtotal</span>  <span class="n">NUMERIC</span>,
+  <span class="k">OUT</span> <span class="cl">tax</span>       <span class="n">NUMERIC</span>,
+  <span class="k">OUT</span> <span class="cl">total_inc</span> <span class="n">NUMERIC</span>
+)
+<span class="k">AS</span> $$
+<span class="k">BEGIN</span>
+  <span class="cm">-- 小計を取得</span>
+  <span class="k">SELECT</span> <span class="f">COALESCE</span>(<span class="f">SUM</span>(<span class="cl">oi.subtotal</span>), <span class="n">0</span>)
+  <span class="k">INTO</span> <span class="cl">subtotal</span>
+  <span class="k">FROM</span> <span class="t">order_items</span> <span class="al">oi</span>
+  <span class="k">WHERE</span> <span class="cl">oi.order_id</span> = <span class="cl">p_order_id</span>;
+
+  <span class="cm">-- 消費税（10%、端数切り捨て）</span>
+  <span class="cl">tax</span> := <span class="f">FLOOR</span>(<span class="cl">subtotal</span> * <span class="n">0.10</span>);
+
+  <span class="cm">-- 税込合計</span>
+  <span class="cl">total_inc</span> := <span class="cl">subtotal</span> + <span class="cl">tax</span>;
+<span class="k">END</span>;
+$$ <span class="k">LANGUAGE</span> plpgsql <span class="k">STABLE</span>;</div>
+<div class="sq" data-label="呼び出し">
+<span class="k">SELECT</span> * <span class="k">FROM</span> <span class="f">calc_order_total</span>(<span class="n">1001</span>);
+<span class="cm">-- → subtotal: 25000, tax: 2500, total_inc: 27500</span></div>
+<div class="nt ng"><strong>改修のポイント：</strong><br>
+• <code>OUT パラメータ</code> — 複数の値を返したいときに便利。RETURNS TABLE の代替手段<br>
+• <code>FLOOR</code> — 消費税の端数切り捨て（ROUND だと四捨五入）<br>
+• <code>STABLE</code> — 同じトランザクション内で結果が変わらないことを示すヒント。プランナ最適化に効く<br>
+• 既存の呼び出し元に影響しないよう、パラメータを追加する方向で改修</div>
+</div></div></div>
+
+<div class="drill-h">📝 関数・プロシージャ 練習問題</div>
+
+<div class="qz" data-a="2"><div class="qz-n">Q11</div>
+<div class="qz-q">PL/pgSQL 関数内で「注文が存在しなかったらエラーを出す」処理の正しい書き方は？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">IF NOT FOUND THEN THROW 'Not found'; END IF;</button>
+<button class="qb" data-v="1">IF result = NULL THEN ERROR 'Not found'; END IF;</button>
+<button class="qb" data-v="2">IF NOT FOUND THEN RAISE EXCEPTION '注文が見つかりません: %', p_order_id; END IF;</button>
+<button class="qb" data-v="3">IF NOT EXISTS THEN RAISE NOTICE 'Not found'; END IF;</button>
+</div>
+<div class="qz-e"><strong>解説：</strong>PL/pgSQLでは <code>SELECT INTO</code> の後に <code>FOUND</code> 変数で結果の有無を判定できます。エラーを投げるのは <code>RAISE EXCEPTION</code>（THROWやERRORは存在しない）。RAISE NOTICE は通知であり処理は停止しません。<code>%</code> でパラメータを埋め込めます。</div></div>
+
+<div class="qz" data-a="3"><div class="qz-n">Q12</div>
+<div class="qz-q">FUNCTION と PROCEDURE の違いとして正しいものは？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">FUNCTIONはSELECT内で呼べないが、PROCEDUREは呼べる</button>
+<button class="qb" data-v="1">PROCEDUREはPG9から使える</button>
+<button class="qb" data-v="2">FUNCTIONは内部でCOMMIT/ROLLBACKが可能</button>
+<button class="qb" data-v="3">PROCEDUREは内部でCOMMIT/ROLLBACKが可能で、CALLで呼び出す</button>
+</div>
+<div class="qz-e"><strong>解説：</strong>FUNCTION は SELECT 内で呼べますが COMMIT/ROLLBACK 不可。PROCEDURE（PG11+）は CALL で呼び、内部でトランザクション制御が可能。長時間バッチ処理で途中COMMITしたい場合はPROCEDUREが適しています。</div></div>
+
+<div class="qz" data-a="0"><div class="qz-n">Q13</div>
+<div class="qz-q">関数内で FOR UPDATE を使う目的は？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">SELECT した行に排他ロックをかけ、他トランザクションの更新を防ぐ</button>
+<button class="qb" data-v="1">UPDATE文を高速化する</button>
+<button class="qb" data-v="2">テーブル全体をロックしてバックアップする</button>
+<button class="qb" data-v="3">関数をトランザクション内で実行する</button>
+</div>
+<div class="qz-e"><strong>解説：</strong><code>SELECT ... FOR UPDATE</code> は取得した行に排他ロック（行ロック）をかけます。「読んで→判定して→更新する」パターンで、読みと更新の間に他トランザクションが値を変えてしまう競合条件（race condition）を防止します。在庫引当やステータス更新で必須です。</div></div>
+
+</div>
+
+<!-- ████ トリガー ████ -->
+<div class="pn" id="p-trigger">
+<h2 class="pn-h">トリガー</h2>
+<p class="pn-sub">テーブル操作時に自動実行されるロジック</p>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">⏱️</span><span class="sc-title">シナリオ15：updated_at 自動更新トリガー</span><span class="sc-tag tg">TRIGGER</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>全テーブルの updated_at が UPDATE 時に自動で現在日時に更新されるようにしてください。</p></div>
+<div class="sq" data-label="汎用トリガー関数">
+<span class="cm">-- 関数は1つ作ればどのテーブルにも使い回せる</span>
+<span class="k">CREATE OR REPLACE FUNCTION</span> <span class="f">trg_set_updated_at</span>()
+<span class="k">RETURNS TRIGGER AS</span> $$
+<span class="k">BEGIN</span>
+  NEW.<span class="cl">updated_at</span> = <span class="f">now</span>();
+  <span class="k">RETURN</span> NEW;
+<span class="k">END</span>;
+$$ <span class="k">LANGUAGE</span> plpgsql;
+
+<span class="cm">-- 各テーブルにトリガーを設定</span>
+<span class="k">CREATE TRIGGER</span> <span class="t">trg_customers_updated</span>
+  <span class="k">BEFORE UPDATE ON</span> <span class="t">customers</span>
+  <span class="k">FOR EACH ROW EXECUTE FUNCTION</span> <span class="f">trg_set_updated_at</span>();
+
+<span class="k">CREATE TRIGGER</span> <span class="t">trg_orders_updated</span>
+  <span class="k">BEFORE UPDATE ON</span> <span class="t">orders</span>
+  <span class="k">FOR EACH ROW EXECUTE FUNCTION</span> <span class="f">trg_set_updated_at</span>();</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">📝</span><span class="sc-title">シナリオ16：ステータス変更時の自動履歴記録</span><span class="sc-tag to">監査トリガー</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="sq" data-label="監査トリガー">
+<span class="k">CREATE OR REPLACE FUNCTION</span> <span class="f">trg_log_status_change</span>()
+<span class="k">RETURNS TRIGGER AS</span> $$
+<span class="k">BEGIN</span>
+  <span class="cm">-- statusが変わった時だけ記録</span>
+  <span class="k">IF</span> OLD.<span class="cl">status</span> IS DISTINCT FROM NEW.<span class="cl">status</span> <span class="k">THEN</span>
+    <span class="k">INSERT INTO</span> <span class="t">order_histories</span>
+      (<span class="cl">order_id</span>, <span class="cl">old_status</span>, <span class="cl">new_status</span>, <span class="cl">changed_by</span>)
+    <span class="k">VALUES</span>
+      (NEW.<span class="cl">id</span>, OLD.<span class="cl">status</span>, NEW.<span class="cl">status</span>, <span class="f">current_user</span>);
+  <span class="k">END IF</span>;
+  <span class="k">RETURN</span> NEW;
+<span class="k">END</span>;
+$$ <span class="k">LANGUAGE</span> plpgsql;
+
+<span class="k">CREATE TRIGGER</span> <span class="t">trg_order_status_audit</span>
+  <span class="k">AFTER UPDATE ON</span> <span class="t">orders</span>
+  <span class="k">FOR EACH ROW EXECUTE FUNCTION</span> <span class="f">trg_log_status_change</span>();</div>
+<div class="nt ng"><strong>IS DISTINCT FROM</strong> はNULL安全な比較演算子。<code>NULL IS DISTINCT FROM 'pending'</code> は TRUE（通常の != では NULL）。トリガーでの比較に最適。</div>
+</div></div></div>
+
+<div class="drill-h">📝 トリガー 練習問題</div>
+
+<div class="qz" data-a="0"><div class="qz-n">Q16</div>
+<div class="qz-q">BEFORE UPDATE トリガーと AFTER UPDATE トリガーの違いは？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">BEFOREはNEWの値を変更でき、AFTERは変更できない（更新後に実行）</button>
+<button class="qb" data-v="1">BEFOREはSELECTのみ可能、AFTERはINSERT/UPDATEも可能</button>
+<button class="qb" data-v="2">BEFOREは行単位、AFTERはステートメント単位でのみ動作する</button>
+<button class="qb" data-v="3">違いはなく、実行タイミングの名前が異なるだけ</button>
+</div>
+<div class="qz-e"><strong>解説：</strong>BEFORE トリガーは更新が実行される<strong>前</strong>に呼ばれるため、<code>NEW.updated_at = now()</code> のように値を書き換えられます。AFTER トリガーは更新<strong>後</strong>に実行され、監査ログの記録など「更新された結果を使った処理」に適しています。</div></div>
+
+<div class="qz" data-a="3"><div class="qz-n">Q17</div>
+<div class="qz-q">トリガー関数で OLD.status と NEW.status を比較する際、NULL安全な方法は？</div>
+<div class="qz-os">
+<button class="qb" data-v="0">IF OLD.status != NEW.status THEN</button>
+<button class="qb" data-v="1">IF OLD.status <> NEW.status THEN</button>
+<button class="qb" data-v="2">IF NOT (OLD.status = NEW.status) THEN</button>
+<button class="qb" data-v="3">IF OLD.status IS DISTINCT FROM NEW.status THEN</button>
+</div>
+<div class="qz-e"><strong>解説：</strong><code>!=</code> や <code>&lt;&gt;</code> はどちらかがNULLだとNULLを返し、IFの条件としてFALSE扱いになります。<code>IS DISTINCT FROM</code> は NULL同士をTRUE（等しい）、NULL vs 非NULLをFALSE（異なる）と正しく評価します。</div></div>
+
+</div>
+
+<!-- ████ データ移行・補正 ████ -->
+<div class="pn" id="p-migrate">
+<h2 class="pn-h">データ移行・一括補正</h2>
+<p class="pn-sub">仕様変更やバグ修正に伴うデータパッチ</p>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">🔧</span><span class="sc-title">シナリオ17：注文金額の一括再計算</span><span class="sc-tag tr">一括UPDATE</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="task"><div class="task-label">作業依頼</div><p>バグで注文の total_amount が不正になっていました。明細の合計から再計算して一括修正してください。</p></div>
+<div class="sq" data-label="データ補正SQL">
+<span class="cm">-- ① 不一致件数を確認</span>
+<span class="k">SELECT</span> <span class="f">COUNT</span>(*) <span class="k">AS</span> <span class="cl">不一致件数</span>
+<span class="k">FROM</span> <span class="t">orders</span> <span class="al">o</span>
+<span class="k">WHERE</span> <span class="cl">o.total_amount</span> != (
+  <span class="k">SELECT</span> <span class="f">COALESCE</span>(<span class="f">SUM</span>(<span class="cl">subtotal</span>), <span class="n">0</span>)
+  <span class="k">FROM</span> <span class="t">order_items</span> <span class="k">WHERE</span> <span class="cl">order_id</span> = <span class="cl">o.id</span>
+);
+
+<span class="cm">-- ② 一括修正（PG独自構文：UPDATE ... FROM）</span>
+<span class="k">UPDATE</span> <span class="t">orders</span> <span class="al">o</span>
+<span class="k">SET</span>
+  <span class="cl">total_amount</span> = <span class="cl">correct.total</span>,
+  <span class="cl">updated_at</span>   = <span class="f">now</span>()
+<span class="k">FROM</span> (
+  <span class="k">SELECT</span> <span class="cl">order_id</span>, <span class="f">SUM</span>(<span class="cl">subtotal</span>) <span class="k">AS</span> <span class="cl">total</span>
+  <span class="k">FROM</span> <span class="t">order_items</span>
+  <span class="k">GROUP BY</span> <span class="cl">order_id</span>
+) <span class="al">correct</span>
+<span class="k">WHERE</span> <span class="cl">o.id</span> = <span class="cl">correct.order_id</span>
+  <span class="k">AND</span> <span class="cl">o.total_amount</span> != <span class="cl">correct.total</span>
+<span class="k">RETURNING</span> <span class="cl">o.id</span>, <span class="cl">o.total_amount</span>;</div>
+<div class="nt no"><strong>UPDATE ... FROM</strong> はPostgreSQL独自の強力な構文。他テーブルの値を使った一括更新を簡潔に書けます。標準SQLの相関サブクエリより読みやすく高速です。</div>
+</div></div></div>
+
+<div class="sc-card"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">📂</span><span class="sc-title">シナリオ18：CSV取り込み</span><span class="sc-tag tb">COPY</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="sq" data-label="CSVインポート">
+<span class="cm">-- サーバ側ファイルから取込（スーパーユーザ権限）</span>
+<span class="k">COPY</span> <span class="t">products</span>(<span class="cl">name</span>, <span class="cl">category</span>, <span class="cl">price</span>, <span class="cl">stock</span>)
+<span class="k">FROM</span> <span class="s">'/tmp/products.csv'</span>
+<span class="k">WITH</span> (<span class="cl">FORMAT csv</span>, <span class="cl">HEADER true</span>, <span class="cl">ENCODING</span> <span class="s">'UTF8'</span>);
+
+<span class="cm">-- psqlクライアントから取込（一般ユーザOK）</span>
+\<span class="k">copy</span> <span class="t">products</span>(<span class="cl">name</span>, <span class="cl">category</span>, <span class="cl">price</span>, <span class="cl">stock</span>)
+<span class="k">FROM</span> <span class="s">'./products.csv'</span> <span class="k">WITH</span> (<span class="cl">FORMAT csv</span>, <span class="cl">HEADER true</span>);
+
+<span class="cm">-- CSVエクスポート</span>
+\<span class="k">copy</span> (<span class="k">SELECT</span> * <span class="k">FROM</span> <span class="t">orders</span> <span class="k">WHERE</span> <span class="cl">status</span> = <span class="s">'cancelled'</span>)
+<span class="k">TO</span> <span class="s">'./cancelled_orders.csv'</span> <span class="k">WITH</span> (<span class="cl">FORMAT csv</span>, <span class="cl">HEADER true</span>);</div>
+<div class="nt nc"><strong>COPY vs \copy：</strong><code>COPY</code>（大文字）はサーバ側パスを参照、<code>\copy</code>はクライアント側パスを参照。権限が異なるので注意。</div>
+</div></div></div>
+</div>
+
+<!-- ████ レビュー ████ -->
+<div class="pn" id="p-review">
+<h2 class="pn-h">SQLレビュー観点</h2>
+<p class="pn-sub">コードレビューで指摘すべき / されるポイント</p>
+
+<div class="sc-card open"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">✅</span><span class="sc-title">レビューチェックリスト</span><span class="sc-tag ty">チェック観点</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<table class="rt">
+<tr><th>#</th><th>観点</th><th>チェック内容</th></tr>
+<tr><td>1</td><td>SELECT *</td><td>本番コードで使っていないか。必要列のみ指定しているか</td></tr>
+<tr><td>2</td><td>WHERE条件</td><td>UPDATE/DELETEにWHERE句があるか。範囲は適切か</td></tr>
+<tr><td>3</td><td>インデックス</td><td>WHERE/JOIN/ORDER BYの列にインデックスがあるか</td></tr>
+<tr><td>4</td><td>N+1問題</td><td>ループ内でSQLを発行していないか</td></tr>
+<tr><td>5</td><td>NULL処理</td><td>NULL可能列にCOALESCE等の対策があるか</td></tr>
+<tr><td>6</td><td>型一致</td><td>WHERE条件で暗黙の型変換が起きていないか</td></tr>
+<tr><td>7</td><td>トランザクション</td><td>複数テーブル更新時にトランザクションを使っているか</td></tr>
+<tr><td>8</td><td>排他制御</td><td>同時実行で不整合が起きないか（FOR UPDATE等）</td></tr>
+<tr><td>9</td><td>エラーハンドリング</td><td>関数/プロシージャ内でEXCEPTIONを処理しているか</td></tr>
+<tr><td>10</td><td>可読性</td><td>エイリアスは意味があるか。インデント・改行は統一されているか</td></tr>
+</table>
+</div></div></div>
+</div>
+
+<!-- ████ 本番手順 ████ -->
+<div class="pn" id="p-safe">
+<h2 class="pn-h">本番作業手順</h2>
+<p class="pn-sub">本番DBへのSQLリリース・データ修正の安全な手順</p>
+
+<div class="sc-card open"><div class="sc-head" onclick="tog(this)"><span class="sc-icon">🛡️</span><span class="sc-title">本番UPDATE/DELETE 安全手順テンプレート</span><span class="sc-tag tr">必読</span><span class="sc-arrow">▼</span></div>
+<div class="sc-body"><div class="sc-inner">
+<div class="sq" data-label="安全手順テンプレート">
+<span class="cm">-- ═══════════════════════════════════════</span><br>
+<span class="cm">-- 作業名: [xxxxxxx]</span><br>
+<span class="cm">-- 作業者: [xxxxx]</span><br>
+<span class="cm">-- 日時:   [xxxx-xx-xx xx:xx]</span><br>
+<span class="cm">-- 対象:   本番DB</span><br>
+<span class="cm">-- 承認者: [xxxxx]</span><br>
+<span class="cm">-- ═══════════════════════════════════════</span><br>
+
+<span class="cm">-- STEP 1: 事前確認（対象件数を確認）</span><br>
+<span class="k">SELECT</span> <span class="f">COUNT</span>(*) <span class="k">FROM</span> <span class="t">orders</span>
+<span class="k">WHERE</span> <span class="cl">status</span> = <span class="s">'confirmed'</span>
+  <span class="k">AND</span> <span class="cl">shipped_at</span> <span class="k">IS NOT NULL</span>;
+<span class="cm">-- 想定件数: XX件</span><br>
+
+<span class="cm">-- STEP 2: 対象データのバックアップ</span><br>
+<span class="k">CREATE TABLE</span> <span class="t">_backup_orders_20250313</span> <span class="k">AS</span>
+<span class="k">SELECT</span> * <span class="k">FROM</span> <span class="t">orders</span>
+<span class="k">WHERE</span> <span class="cl">status</span> = <span class="s">'confirmed'</span>
+  <span class="k">AND</span> <span class="cl">shipped_at</span> <span class="k">IS NOT NULL</span>;<br>
+
+<span class="cm">-- STEP 3: トランザクション開始</span><br>
+<span class="k">BEGIN</span>;<br>
+
+<span class="cm">-- STEP 4: 更新実行</span><br>
+<span class="k">UPDATE</span> <span class="t">orders</span>
+<span class="k">SET</span> <span class="cl">status</span> = <span class="s">'shipped'</span>, <span class="cl">updated_at</span> = <span class="f">now</span>()
+<span class="k">WHERE</span> <span class="cl">status</span> = <span class="s">'confirmed'</span>
+  <span class="k">AND</span> <span class="cl">shipped_at</span> <span class="k">IS NOT NULL</span>;
+<span class="cm">-- UPDATE XX ← 想定件数と一致するか確認！</span><br>
+
+<span class="cm">-- STEP 5: 更新後確認</span><br>
+<span class="k">SELECT</span> <span class="cl">id</span>, <span class="cl">status</span>, <span class="cl">shipped_at</span>, <span class="cl">updated_at</span>
+<span class="k">FROM</span> <span class="t">orders</span>
+<span class="k">WHERE</span> <span class="cl">updated_at</span> >= <span class="f">now</span>() - <span class="k">INTERVAL</span> <span class="s">'5 minutes'</span>
+<span class="k">LIMIT</span> <span class="n">10</span>;<br>
+
+<span class="cm">-- STEP 6: 問題なければ確定 / 問題あれば取消</span><br>
+<span class="k">COMMIT</span>;    <span class="cm">-- ← 問題なし</span>
+<span class="cm">-- ROLLBACK;  ← 問題あり（STEP 4の結果が想定と異なる場合）</span><br>
+
+<span class="cm">-- STEP 7: バックアップテーブル削除（後日）</span><br>
+<span class="cm">-- DROP TABLE _backup_orders_20250313;</span></div>
+
+<div class="nt nr"><strong>絶対に守ること：</strong><br>
+① WHERE句は事前のSELECTと完全に同じものを使う（コピペ）<br>
+② 更新件数が想定と異なればROLLBACK<br>
+③ バックアップテーブルは日付付きで命名<br>
+④ 手順書は事前にレビューを受ける<br>
+⑤ 焦らない。1行ずつ実行して確認する</div>
+</div></div></div>
+</div>
+
+</div></div>
+
+<!-- Schema Toggle Button -->
+<button class="schema-toggle" id="schemaBtn" onclick="toggleSchema()" title="テーブル構成を表示">📐</button>
+
+<!-- Floating Schema Panel -->
+<div class="schema-float" id="schemaFloat">
+  <div class="sf-header" onclick="toggleSchema()">
+    <span>📐 テーブル構成</span>
+    <button class="sf-close">✕</button>
+  </div>
+  <div class="sf-status">
+    <div class="sf-legend"><div class="dot" style="background:var(--or)"></div><span style="color:var(--or)">PK</span></div>
+    <div class="sf-legend"><div class="dot" style="background:var(--pk)"></div><span style="color:var(--pk)">FK</span></div>
+    <div class="sf-legend"><div class="dot" style="background:var(--tx2)"></div><span style="color:var(--tx2)">一般列</span></div>
+  </div>
+  <div class="sf-body">
+    <div class="er-tbl">
+      <div class="er-tbl-h">customers</div>
+      <div class="er-tbl-r"><span class="pk">id (PK)</span></div>
+      <div class="er-tbl-r">name</div>
+      <div class="er-tbl-r">email (UNIQUE)</div>
+      <div class="er-tbl-r">phone</div>
+      <div class="er-tbl-r">address</div>
+      <div class="er-tbl-r">created_at / updated_at</div>
+    </div>
+    <div class="er-tbl">
+      <div class="er-tbl-h">orders</div>
+      <div class="er-tbl-r"><span class="pk">id (PK)</span></div>
+      <div class="er-tbl-r"><span class="fk">customer_id (FK)</span> → customers.id</div>
+      <div class="er-tbl-r">order_date</div>
+      <div class="er-tbl-r">status <span style="color:var(--tx3);font-size:.6rem">pending|confirmed|shipped|delivered|cancelled</span></div>
+      <div class="er-tbl-r">total_amount</div>
+      <div class="er-tbl-r">shipped_at</div>
+      <div class="er-tbl-r">created_at / updated_at</div>
+    </div>
+    <div class="er-tbl">
+      <div class="er-tbl-h">order_items</div>
+      <div class="er-tbl-r"><span class="pk">id (PK)</span></div>
+      <div class="er-tbl-r"><span class="fk">order_id (FK)</span> → orders.id</div>
+      <div class="er-tbl-r"><span class="fk">product_id (FK)</span> → products.id</div>
+      <div class="er-tbl-r">quantity</div>
+      <div class="er-tbl-r">unit_price</div>
+      <div class="er-tbl-r">subtotal <span style="color:var(--tx3);font-size:.6rem">= qty × unit_price</span></div>
+    </div>
+    <div class="er-tbl">
+      <div class="er-tbl-h">products</div>
+      <div class="er-tbl-r"><span class="pk">id (PK)</span></div>
+      <div class="er-tbl-r">name</div>
+      <div class="er-tbl-r">category</div>
+      <div class="er-tbl-r">price</div>
+      <div class="er-tbl-r">stock</div>
+      <div class="er-tbl-r">is_active</div>
+      <div class="er-tbl-r">created_at</div>
+    </div>
+    <div class="er-tbl">
+      <div class="er-tbl-h">order_histories</div>
+      <div class="er-tbl-r"><span class="pk">id (PK)</span></div>
+      <div class="er-tbl-r"><span class="fk">order_id (FK)</span> → orders.id</div>
+      <div class="er-tbl-r">old_status / new_status</div>
+      <div class="er-tbl-r">changed_by</div>
+      <div class="er-tbl-r">changed_at</div>
+      <div class="er-tbl-r">note</div>
+    </div>
+  </div>
+  <div class="sf-rels">
+    <div class="sf-rel"><span class="from">orders.customer_id</span> <span class="arrow">→</span> <span class="to">customers.id</span></div>
+    <div class="sf-rel"><span class="from">order_items.order_id</span> <span class="arrow">→</span> <span class="to">orders.id</span></div>
+    <div class="sf-rel"><span class="from">order_items.product_id</span> <span class="arrow">→</span> <span class="to">products.id</span></div>
+    <div class="sf-rel"><span class="from">order_histories.order_id</span> <span class="arrow">→</span> <span class="to">orders.id</span></div>
+  </div>
+</div>
+
+<!-- Score Bar -->
+<div class="sc-bar" id="scBar">
+  <div><span class="g" id="sC">0</span> 正解 / <span class="r" id="sW">0</span> 不正解 <span id="sP" style="color:var(--tx3);margin-left:.8rem"></span></div>
+  <button onclick="resetQuiz()">リセット</button>
+</div>
+
+<script>
+function setAct(p){
+  document.querySelectorAll('.sb,.mt').forEach(b=>b.classList.remove('on'));
+  document.querySelectorAll('.pn').forEach(n=>n.classList.remove('on'));
+  document.querySelectorAll(`[data-p="${p}"]`).forEach(b=>b.classList.add('on'));
+  document.getElementById('p-'+p).classList.add('on');
+}
+document.querySelectorAll('.sb,.mt').forEach(b=>b.addEventListener('click',()=>{setAct(b.dataset.p);window.scrollTo({top:0,behavior:'smooth'})}));
+
+function tog(head){head.closest('.sc-card').classList.toggle('open')}
+
+// Schema floating panel
+function toggleSchema(){
+  const panel = document.getElementById('schemaFloat');
+  const btn = document.getElementById('schemaBtn');
+  panel.classList.toggle('open');
+  if(panel.classList.contains('open')){
+    btn.style.display='none';
+  } else {
+    btn.style.display='flex';
+  }
+}
+
+// Quiz system
+let tc=0, tw=0;
+document.querySelectorAll('.qb').forEach(btn=>{
+  btn.addEventListener('click', function(){
+    const qz = this.closest('.qz');
+    if(qz.dataset.done) return;
+    qz.dataset.done = '1';
+    const ans = parseInt(qz.dataset.a);
+    const sel = parseInt(this.dataset.v);
+    qz.querySelectorAll('.qb').forEach(b=>{
+      b.classList.add('lk');
+      if(parseInt(b.dataset.v)===ans) b.classList.add('y');
+    });
+    if(sel!==ans){ this.classList.add('x'); qz.classList.add('ng2'); tw++; }
+    else { qz.classList.add('ok'); tc++; }
+    qz.querySelector('.qz-e').classList.add('sh');
+    document.getElementById('sC').textContent = tc;
+    document.getElementById('sW').textContent = tw;
+    const t = tc+tw;
+    document.getElementById('sP').textContent = `(${t?Math.round(tc/t*100):0}%)`;
+    document.getElementById('scBar').classList.add('vis');
+  });
+});
+
+function resetQuiz(){
+  tc=0; tw=0;
+  document.querySelectorAll('.qz').forEach(q=>{
+    delete q.dataset.done;
+    q.classList.remove('ok','ng2');
+    q.querySelectorAll('.qb').forEach(b=>b.classList.remove('lk','y','x'));
+    q.querySelector('.qz-e').classList.remove('sh');
+  });
+  document.getElementById('scBar').classList.remove('vis');
+}
+</script>
+</body>
+</html>
